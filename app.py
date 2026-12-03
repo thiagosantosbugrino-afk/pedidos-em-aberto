@@ -1162,6 +1162,71 @@ tipos_producao_global = st.sidebar.multiselect(
 )
 
 # ===================================
+# FILTROS DE DIMENSÕES DAS PEÇAS
+# ===================================
+# Os filtros são configurados aqui, mas aplicados em df_final após as
+# inclusões manuais. Assim, largura e altura também são respeitadas pelos
+# pedidos, rotas e tipos de produção acrescentados manualmente.
+
+filtro_largura_pecas = None
+filtro_altura_pecas = None
+
+if "Largura" in df_base.columns:
+    _larguras_disponiveis = pd.to_numeric(
+        df_base["Largura"], errors="coerce"
+    ).dropna()
+
+    if not _larguras_disponiveis.empty:
+        _largura_min = float(_larguras_disponiveis.min())
+        _largura_max = float(_larguras_disponiveis.max())
+
+        st.sidebar.markdown("### 📏 Dimensões das peças")
+
+        if _largura_min < _largura_max:
+            filtro_largura_pecas = st.sidebar.slider(
+                "Largura das peças (mm)",
+                min_value=_largura_min,
+                max_value=_largura_max,
+                value=(_largura_min, _largura_max),
+                step=1.0,
+                key="filtro_largura_pecas",
+                help="Exibe somente peças dentro do intervalo de largura selecionado."
+            )
+        else:
+            filtro_largura_pecas = (_largura_min, _largura_max)
+            st.sidebar.caption(
+                f"Largura das peças: {_largura_min:g} mm (única medida disponível)"
+            )
+
+if "Altura" in df_base.columns:
+    _alturas_disponiveis = pd.to_numeric(
+        df_base["Altura"], errors="coerce"
+    ).dropna()
+
+    if not _alturas_disponiveis.empty:
+        _altura_min = float(_alturas_disponiveis.min())
+        _altura_max = float(_alturas_disponiveis.max())
+
+        if "Largura" not in df_base.columns or _larguras_disponiveis.empty:
+            st.sidebar.markdown("### 📐 Dimensões das peças")
+
+        if _altura_min < _altura_max:
+            filtro_altura_pecas = st.sidebar.slider(
+                "Altura das peças (mm)",
+                min_value=_altura_min,
+                max_value=_altura_max,
+                value=(_altura_min, _altura_max),
+                step=1.0,
+                key="filtro_altura_pecas",
+                help="Exibe somente peças dentro do intervalo de altura selecionado."
+            )
+        else:
+            filtro_altura_pecas = (_altura_min, _altura_max)
+            st.sidebar.caption(
+                f"Altura das peças: {_altura_min:g} mm (única medida disponível)"
+            )
+
+# ===================================
 # PROGRAMAÇÃO DE CARGA - FILTRO POR DIA
 # ===================================
 
@@ -1818,6 +1883,35 @@ if "_id_registro_origem" in df_final.columns:
         keep="first"
     ).copy()
     df_final = df_final.drop(columns=["_id_registro_origem"])
+
+# Aplica os filtros de dimensão depois da união das bases globais e manuais.
+# Registros sem medida informada são preservados para não alterar o
+# comportamento das demais visualizações que já utilizavam esses registros.
+if filtro_largura_pecas is not None and "Largura" in df_final.columns:
+    _larguras_finais = pd.to_numeric(
+        df_final["Largura"], errors="coerce"
+    )
+    df_final = df_final[
+        _larguras_finais.isna()
+        | _larguras_finais.between(
+            filtro_largura_pecas[0],
+            filtro_largura_pecas[1],
+            inclusive="both"
+        )
+    ].copy()
+
+if filtro_altura_pecas is not None and "Altura" in df_final.columns:
+    _alturas_finais = pd.to_numeric(
+        df_final["Altura"], errors="coerce"
+    )
+    df_final = df_final[
+        _alturas_finais.isna()
+        | _alturas_finais.between(
+            filtro_altura_pecas[0],
+            filtro_altura_pecas[1],
+            inclusive="both"
+        )
+    ].copy()
 
 df_final = df_final.reset_index(drop=True)
 
@@ -5703,7 +5797,8 @@ if pedidos_manuais_resumo:
 # Inclui outros filtros relevantes da sessão, evitando dados técnicos e duplicações.
 palavras_filtro_resumo = (
     "filtro", "produto", "tipo", "status", "previs", "data", "cliente",
-    "pedido", "busca", "selecion", "periodo", "período", "rota", "pc", "dia"
+    "pedido", "busca", "selecion", "periodo", "período", "rota", "pc", "dia",
+    "largura", "altura"
 )
 chaves_ja_exibidas = {
     "rotas_sel", "pcs_sel", "produtos_sel", "tipos_producao_global",
