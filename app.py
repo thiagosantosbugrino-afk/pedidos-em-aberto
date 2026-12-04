@@ -1789,6 +1789,70 @@ tipos_producao_manuais = st.sidebar.multiselect(
     )
 )
 
+
+# ===================================
+# DIMENSÕES DAS PEÇAS - INCLUSÃO MANUAL
+# ===================================
+# Busca peças adicionais na base original. A regra é LARGURA OU ALTURA.
+st.sidebar.markdown("### 📐 Dimensões das peças – inclusão manual")
+incluir_dimensoes_manualmente = st.sidebar.checkbox(
+    "Adicionar peças por dimensão",
+    value=False,
+    key="incluir_dimensoes_manualmente",
+    help=(
+        "Busca peças adicionais na base original. Basta que a largura OU "
+        "a altura esteja dentro do intervalo selecionado."
+    )
+)
+
+filtro_largura_manual = None
+filtro_altura_manual = None
+
+if incluir_dimensoes_manualmente:
+    if "Largura" in df_base.columns:
+        _larguras_manuais_disponiveis = pd.to_numeric(
+            df_base["Largura"], errors="coerce"
+        ).dropna()
+        if not _larguras_manuais_disponiveis.empty:
+            _largura_manual_min = float(_larguras_manuais_disponiveis.min())
+            _largura_manual_max = float(_larguras_manuais_disponiveis.max())
+            if _largura_manual_min < _largura_manual_max:
+                filtro_largura_manual = st.sidebar.slider(
+                    "Largura para inclusão manual (mm)",
+                    min_value=_largura_manual_min,
+                    max_value=_largura_manual_max,
+                    value=(_largura_manual_min, _largura_manual_max),
+                    step=1.0,
+                    key="filtro_largura_manual",
+                )
+            else:
+                filtro_largura_manual = (_largura_manual_min, _largura_manual_max)
+
+    if "Altura" in df_base.columns:
+        _alturas_manuais_disponiveis = pd.to_numeric(
+            df_base["Altura"], errors="coerce"
+        ).dropna()
+        if not _alturas_manuais_disponiveis.empty:
+            _altura_manual_min = float(_alturas_manuais_disponiveis.min())
+            _altura_manual_max = float(_alturas_manuais_disponiveis.max())
+            if _altura_manual_min < _altura_manual_max:
+                filtro_altura_manual = st.sidebar.slider(
+                    "Altura para inclusão manual (mm)",
+                    min_value=_altura_manual_min,
+                    max_value=_altura_manual_max,
+                    value=(_altura_manual_min, _altura_manual_max),
+                    step=1.0,
+                    key="filtro_altura_manual",
+                )
+            else:
+                filtro_altura_manual = (_altura_manual_min, _altura_manual_max)
+
+    if filtro_largura_manual is None and filtro_altura_manual is None:
+        st.sidebar.warning(
+            "Não há medidas válidas de largura ou altura na base para inclusão manual."
+        )
+
+
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
 # ===================================
@@ -1873,45 +1937,109 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
         [df_final, df_extra_tipos], ignore_index=True, sort=False
     )
 
+# 4) DIMENSÕES MANUAIS: busca na base original, no período principal.
+# Basta que LARGURA OU ALTURA esteja dentro do intervalo escolhido.
+_ids_dimensoes_manuais = set()
+if incluir_dimensoes_manualmente and (
+    filtro_largura_manual is not None or filtro_altura_manual is not None
+):
+    _mascara_largura_manual = pd.Series(
+        False, index=df_base_manuais_periodo.index
+    )
+    _mascara_altura_manual = pd.Series(
+        False, index=df_base_manuais_periodo.index
+    )
+
+    if filtro_largura_manual is not None and "Largura" in df_base_manuais_periodo.columns:
+        _larguras_base_manual = pd.to_numeric(
+            df_base_manuais_periodo["Largura"], errors="coerce"
+        )
+        _mascara_largura_manual = _larguras_base_manual.between(
+            filtro_largura_manual[0], filtro_largura_manual[1],
+            inclusive="both"
+        )
+
+    if filtro_altura_manual is not None and "Altura" in df_base_manuais_periodo.columns:
+        _alturas_base_manual = pd.to_numeric(
+            df_base_manuais_periodo["Altura"], errors="coerce"
+        )
+        _mascara_altura_manual = _alturas_base_manual.between(
+            filtro_altura_manual[0], filtro_altura_manual[1],
+            inclusive="both"
+        )
+
+    df_extra_dimensoes = df_base_manuais_periodo[
+        _mascara_largura_manual | _mascara_altura_manual
+    ].copy()
+
+    if "_id_registro_origem" in df_extra_dimensoes.columns:
+        _ids_dimensoes_manuais = set(
+            df_extra_dimensoes["_id_registro_origem"].dropna().tolist()
+        )
+
+    df_final = pd.concat(
+        [df_final, df_extra_dimensoes], ignore_index=True, sort=False
+    )
+
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
-# O identificador permanece igual mesmo quando a linha passa por filtros
-# diferentes ou quando alguma coluna é normalizada no dataframe principal.
 # Linhas distintas do mesmo Pedido são preservadas.
 if "_id_registro_origem" in df_final.columns:
     df_final = df_final.drop_duplicates(
         subset=["_id_registro_origem"],
         keep="first"
     ).copy()
-    df_final = df_final.drop(columns=["_id_registro_origem"])
-
-# Aplica os filtros de dimensão depois da união das bases globais e manuais.
-# Registros sem medida informada são preservados para não alterar o
-# comportamento das demais visualizações que já utilizavam esses registros.
-if filtro_largura_pecas is not None and "Largura" in df_final.columns:
-    _larguras_finais = pd.to_numeric(
-        df_final["Largura"], errors="coerce"
+    df_final["_inclusao_manual_dimensoes"] = (
+        df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
     )
-    df_final = df_final[
-        _larguras_finais.isna()
-        | _larguras_finais.between(
-            filtro_largura_pecas[0],
-            filtro_largura_pecas[1],
+
+# Filtros globais de dimensão com regra LARGURA OU ALTURA.
+# Inclusões manuais por dimensão ficam isentas deste filtro global.
+if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
+    _larguras_finais = (
+        pd.to_numeric(df_final["Largura"], errors="coerce")
+        if "Largura" in df_final.columns
+        else pd.Series(float("nan"), index=df_final.index)
+    )
+    _alturas_finais = (
+        pd.to_numeric(df_final["Altura"], errors="coerce")
+        if "Altura" in df_final.columns
+        else pd.Series(float("nan"), index=df_final.index)
+    )
+
+    _largura_dentro_filtro = pd.Series(False, index=df_final.index)
+    _altura_dentro_filtro = pd.Series(False, index=df_final.index)
+
+    if filtro_largura_pecas is not None:
+        _largura_dentro_filtro = _larguras_finais.between(
+            filtro_largura_pecas[0], filtro_largura_pecas[1],
             inclusive="both"
         )
-    ].copy()
 
-if filtro_altura_pecas is not None and "Altura" in df_final.columns:
-    _alturas_finais = pd.to_numeric(
-        df_final["Altura"], errors="coerce"
-    )
-    df_final = df_final[
-        _alturas_finais.isna()
-        | _alturas_finais.between(
-            filtro_altura_pecas[0],
-            filtro_altura_pecas[1],
+    if filtro_altura_pecas is not None:
+        _altura_dentro_filtro = _alturas_finais.between(
+            filtro_altura_pecas[0], filtro_altura_pecas[1],
             inclusive="both"
         )
+
+    _dimensoes_ausentes = _larguras_finais.isna() & _alturas_finais.isna()
+    _inclusoes_manuais_dimensoes = (
+        df_final["_inclusao_manual_dimensoes"]
+        if "_inclusao_manual_dimensoes" in df_final.columns
+        else pd.Series(False, index=df_final.index)
+    )
+
+    df_final = df_final[
+        _largura_dentro_filtro
+        | _altura_dentro_filtro
+        | _dimensoes_ausentes
+        | _inclusoes_manuais_dimensoes
     ].copy()
+
+# Remove identificadores e marcadores internos antes das demais ferramentas.
+df_final = df_final.drop(
+    columns=["_id_registro_origem", "_inclusao_manual_dimensoes"],
+    errors="ignore"
+)
 
 df_final = df_final.reset_index(drop=True)
 
