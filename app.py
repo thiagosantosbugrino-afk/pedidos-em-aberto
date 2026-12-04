@@ -6065,13 +6065,29 @@ for _col_num in ("Largura (mm)", "Altura (mm)", "Peso", "m²"):
             errors="coerce"
         )
 
+def _formatar_numero_relatorio(valor):
+    if pd.isna(valor):
+        return ""
+    if float(valor).is_integer():
+        return f"{int(valor):,}".replace(",", ".")
+    return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").rstrip("0").rstrip(",")
+
 def _montar_relatorio_impressao_pecas():
     import html
     from datetime import datetime
+    _peso_total_relatorio = pd.to_numeric(_df_relatorio_pecas["Peso"], errors="coerce").sum() if "Peso" in _df_relatorio_pecas else 0
+    _metragem_total_relatorio = pd.to_numeric(_df_relatorio_pecas["m²"], errors="coerce").sum() if "m²" in _df_relatorio_pecas else 0
     _tabela_pecas_html = _df_relatorio_pecas.to_html(
         index=False, escape=True, border=0, classes="pecas-table", na_rep="",
-        float_format=lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        float_format=_formatar_numero_relatorio
     )
+    _linha_totais = (
+        '<tfoot><tr class="linha-totais"><th colspan="7">TOTAIS</th>'
+        f'<th>{_formatar_numero_relatorio(_peso_total_relatorio)}</th>'
+        f'<th>{_formatar_numero_relatorio(_metragem_total_relatorio)}</th>'
+        '<th></th></tr></tfoot>'
+    )
+    _tabela_pecas_html = _tabela_pecas_html.replace("</table>", _linha_totais + "</table>")
     _gerado = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
     return f'''<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -6080,14 +6096,14 @@ def _montar_relatorio_impressao_pecas():
 body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; }}
 h1 {{ color:#12345a; margin-bottom:4px; }} .meta {{ color:#64748b; margin-bottom:18px; font-size:12px; }}
 .actions {{ margin:0 0 18px; }} button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:10px 16px; font-weight:bold; cursor:pointer; }}
-table {{ border-collapse:collapse; width:100%; font-size:10px; }} th {{ background:#eaf0f7; color:#12345a; }} th,td {{ border:1px solid #cbd5e1; padding:6px 7px; text-align:left; }}
-tbody tr:nth-child(even) {{ background:#f8fafc; }} .total {{ margin-top:12px; font-weight:bold; }}
+table {{ border-collapse:collapse; width:100%; table-layout:auto; font-size:10px; }} th {{ background:#eaf0f7; color:#12345a; }} th,td {{ border:1px solid #cbd5e1; padding:6px 7px; text-align:center; vertical-align:middle; white-space:nowrap; }}
+tbody tr:nth-child(even) {{ background:#f8fafc; }} .linha-totais th {{ background:#dce7f3; font-weight:bold; }} .total {{ margin-top:12px; font-weight:bold; }}
 @media print {{ body {{ margin:0; }} .actions {{ display:none; }} thead {{ display:table-header-group; }} tr {{ break-inside:avoid; }} }}
 </style></head><body>
 <div class="actions"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div>
 <h1>Relatório de peças filtradas</h1><div class="meta">Gerado em {html.escape(_gerado)} | Total de peças: {len(_df_relatorio_pecas)}</div>
 {_tabela_pecas_html}
-<div class="total">Total de peças: {len(_df_relatorio_pecas)}</div>
+<div class="total">Total de peças: {len(_df_relatorio_pecas)} | Peso total: {_formatar_numero_relatorio(_peso_total_relatorio)} | Metragem total: {_formatar_numero_relatorio(_metragem_total_relatorio)} m²</div>
 </body></html>'''
 
 st.markdown("---")
@@ -6241,3 +6257,4 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
+
