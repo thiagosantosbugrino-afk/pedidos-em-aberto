@@ -1543,9 +1543,8 @@ if tipos_producao_global and coluna_tipo_dados is not None:
 # ===================================
 # FILTRO GLOBAL DE DIMENSÕES DAS PEÇAS
 # ===================================
-# Este filtro atua somente sobre a base principal já submetida aos filtros
-# globais existentes. Uma peça é considerada quando Largura OU Altura
-# estiver dentro do intervalo selecionado.
+# A visibilidade do controle é independente da seleção: ocultar o controle
+# não apaga nem desativa um intervalo que já tenha sido escolhido.
 def _localizar_coluna_dimensao(dataframe, nome):
     aliases = {nome.casefold(), f"{nome.casefold()} (mm)"}
     for coluna in dataframe.columns:
@@ -1556,44 +1555,44 @@ def _localizar_coluna_dimensao(dataframe, nome):
 
 _col_largura_dim = _localizar_coluna_dimensao(df_base, "largura")
 _col_altura_dim = _localizar_coluna_dimensao(df_base, "altura")
-
+_dimensoes_validas = pd.Series(dtype="float64")
+_dim_min = 0
+_dim_max = 0
+_intervalo_dimensoes_completo = (0, 0)
+dimensoes_pecas = None
 if _col_largura_dim is not None and _col_altura_dim is not None:
     _larguras_dim_base = pd.to_numeric(
-        df_base[_col_largura_dim].astype("string").str.replace(",", ".", regex=False),
-        errors="coerce"
+        df_base[_col_largura_dim].astype("string").str.replace(",", ".", regex=False), errors="coerce"
     )
     _alturas_dim_base = pd.to_numeric(
-        df_base[_col_altura_dim].astype("string").str.replace(",", ".", regex=False),
-        errors="coerce"
+        df_base[_col_altura_dim].astype("string").str.replace(",", ".", regex=False), errors="coerce"
     )
-    _dimensoes_validas = pd.concat(
-        [_larguras_dim_base, _alturas_dim_base], ignore_index=True
-    ).dropna()
+    _dimensoes_validas = pd.concat([_larguras_dim_base, _alturas_dim_base], ignore_index=True).dropna()
     _dimensoes_validas = _dimensoes_validas[_dimensoes_validas > 0]
-
     if not _dimensoes_validas.empty:
         _dim_min = int(math.floor(float(_dimensoes_validas.min())))
         _dim_max = int(math.ceil(float(_dimensoes_validas.max())))
-        st.sidebar.subheader("📐 Dimensões das peças")
-        dimensoes_pecas = st.sidebar.slider(
-            "Dimensões das peças (mm)",
-            min_value=_dim_min,
-            max_value=max(_dim_min, _dim_max),
-            value=(_dim_min, max(_dim_min, _dim_max)),
-            step=1,
-            format="%d",
-            key="dimensoes_pecas"
+        _intervalo_dimensoes_completo = (_dim_min, max(_dim_min, _dim_max))
+        mostrar_dimensoes_pecas = st.sidebar.checkbox(
+            "Mostrar Dimensões das peças", value=True, key="mostrar_dimensoes_pecas"
         )
+        if mostrar_dimensoes_pecas:
+            st.sidebar.subheader("📐 Dimensões das peças")
+            dimensoes_pecas = st.sidebar.slider(
+                "Dimensões das peças (mm)", min_value=_dim_min,
+                max_value=max(_dim_min, _dim_max), value=_intervalo_dimensoes_completo,
+                step=1, format="%d", key="dimensoes_pecas"
+            )
+        else:
+            dimensoes_pecas = st.session_state.get("dimensoes_pecas", _intervalo_dimensoes_completo)
 
-        # O intervalo completo equivale a filtro inativo.
-        if dimensoes_pecas != (_dim_min, max(_dim_min, _dim_max)):
+        # Considera qualquer um dos lados da peça, independentemente da orientação.
+        if dimensoes_pecas != _intervalo_dimensoes_completo:
             _largura_df = pd.to_numeric(
-                df[_col_largura_dim].astype("string").str.replace(",", ".", regex=False),
-                errors="coerce"
+                df[_col_largura_dim].astype("string").str.replace(",", ".", regex=False), errors="coerce"
             )
             _altura_df = pd.to_numeric(
-                df[_col_altura_dim].astype("string").str.replace(",", ".", regex=False),
-                errors="coerce"
+                df[_col_altura_dim].astype("string").str.replace(",", ".", regex=False), errors="coerce"
             )
             _min_dim_sel, _max_dim_sel = dimensoes_pecas
             _mask_dimensoes = (
@@ -1789,22 +1788,25 @@ tipos_producao_manuais = st.sidebar.multiselect(
 # ===================================
 # DIMENSÕES DAS PEÇAS MANUAIS
 # ===================================
-# Esta seleção é uma inclusão adicional: não substitui a base principal e
-# não funciona isoladamente. As peças selecionadas são somadas a df_final
-# usando a mesma base/período das demais inclusões manuais.
+# A visibilidade não apaga a seleção salva. A inclusão manual continua sendo
+# uma união adicional à base principal, sem substituir os demais filtros.
+dimensoes_pecas_manuais = None
 if _col_largura_dim is not None and _col_altura_dim is not None and not _dimensoes_validas.empty:
-    st.sidebar.subheader("📐 Dimensões das peças manuais")
-    dimensoes_pecas_manuais = st.sidebar.slider(
-        "Dimensões das peças manuais (mm)",
-        min_value=_dim_min,
-        max_value=max(_dim_min, _dim_max),
-        value=(_dim_min, max(_dim_min, _dim_max)),
-        step=1,
-        format="%d",
-        key="dimensoes_pecas_manuais"
+    mostrar_dimensoes_pecas_manuais = st.sidebar.checkbox(
+        "Mostrar Dimensões das peças manuais", value=True,
+        key="mostrar_dimensoes_pecas_manuais"
     )
-else:
-    dimensoes_pecas_manuais = None
+    if mostrar_dimensoes_pecas_manuais:
+        st.sidebar.subheader("📐 Dimensões das peças manuais")
+        dimensoes_pecas_manuais = st.sidebar.slider(
+            "Dimensões das peças manuais (mm)", min_value=_dim_min,
+            max_value=max(_dim_min, _dim_max), value=_intervalo_dimensoes_completo,
+            step=1, format="%d", key="dimensoes_pecas_manuais"
+        )
+    else:
+        dimensoes_pecas_manuais = st.session_state.get(
+            "dimensoes_pecas_manuais", _intervalo_dimensoes_completo
+        )
 
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
@@ -6016,6 +6018,91 @@ st.download_button(
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     key="download_todas_as_tabelas",
     help="Baixa as tabelas disponíveis em abas separadas, respeitando os filtros aplicados."
+)
+
+
+# ===================================
+# RELATÓRIO PARA IMPRESSÃO - PEÇAS FILTRADAS
+# ===================================
+# Relatório independente, baseado na seleção final df_final.
+def _coluna_relatorio_pecas(dataframe, candidatos):
+    mapa = {str(c).strip().casefold(): c for c in dataframe.columns}
+    for candidato in candidatos:
+        if candidato.strip().casefold() in mapa:
+            return mapa[candidato.strip().casefold()]
+    return None
+
+_colunas_relatorio_pecas = [
+    ("Número do pedido", _coluna_relatorio_pecas(df_final, ["Pedido", "Nº Pedido", "Numero do Pedido", "Número do Pedido"])),
+    ("Cliente", _coluna_relatorio_pecas(df_final, ["Cliente", "Nome do Cliente"])),
+    ("Produto", _coluna_relatorio_pecas(df_final, ["Produto"])),
+    ("Tipo de produção", coluna_tipo_dados if coluna_tipo_dados is not None and coluna_tipo_dados in df_final.columns else _coluna_relatorio_pecas(df_final, ["Tipo de produção", "Tipo de producao"])),
+    ("Largura (mm)", _coluna_relatorio_pecas(df_final, ["Largura", "Largura (mm)"])),
+    ("Altura (mm)", _coluna_relatorio_pecas(df_final, ["Altura", "Altura (mm)"])),
+    ("Rota", _coluna_relatorio_pecas(df_final, ["Rota"])),
+    ("Peso", _coluna_relatorio_pecas(df_final, ["Peso"])),
+    ("m²", _coluna_relatorio_pecas(df_final, ["M2 Vendido", "M²", "m2", "Área", "Area"])),
+    ("Previsão", _coluna_relatorio_pecas(df_final, ["Previsão", "Previsao"])),
+]
+_df_relatorio_pecas = pd.DataFrame(index=df_final.index)
+_colunas_relatorio_ausentes = []
+for _rotulo_relatorio, _coluna_origem_relatorio in _colunas_relatorio_pecas:
+    if _coluna_origem_relatorio is not None and _coluna_origem_relatorio in df_final.columns:
+        _df_relatorio_pecas[_rotulo_relatorio] = df_final[_coluna_origem_relatorio]
+    else:
+        _df_relatorio_pecas[_rotulo_relatorio] = ""
+        _colunas_relatorio_ausentes.append(_rotulo_relatorio)
+
+if "Previsão" in _df_relatorio_pecas.columns:
+    _datas_relatorio = pd.to_datetime(_df_relatorio_pecas["Previsão"], errors="coerce")
+    _df_relatorio_pecas["Previsão"] = _datas_relatorio.dt.strftime("%d/%m/%Y").fillna("")
+for _col_num in ("Largura (mm)", "Altura (mm)", "Peso", "m²"):
+    if _col_num in _df_relatorio_pecas.columns:
+        _df_relatorio_pecas[_col_num] = pd.to_numeric(
+            _df_relatorio_pecas[_col_num].astype("string").str.replace(",", ".", regex=False),
+            errors="coerce"
+        )
+
+def _montar_relatorio_impressao_pecas():
+    import html
+    from datetime import datetime
+    _tabela_pecas_html = _df_relatorio_pecas.to_html(
+        index=False, escape=True, border=0, classes="pecas-table", na_rep="",
+        float_format=lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    )
+    _gerado = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
+    return f'''<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de peças filtradas</title><style>
+@page {{ size: landscape; margin: 12mm; }}
+body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; }}
+h1 {{ color:#12345a; margin-bottom:4px; }} .meta {{ color:#64748b; margin-bottom:18px; font-size:12px; }}
+.actions {{ margin:0 0 18px; }} button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:10px 16px; font-weight:bold; cursor:pointer; }}
+table {{ border-collapse:collapse; width:100%; font-size:10px; }} th {{ background:#eaf0f7; color:#12345a; }} th,td {{ border:1px solid #cbd5e1; padding:6px 7px; text-align:left; }}
+tbody tr:nth-child(even) {{ background:#f8fafc; }} .total {{ margin-top:12px; font-weight:bold; }}
+@media print {{ body {{ margin:0; }} .actions {{ display:none; }} thead {{ display:table-header-group; }} tr {{ break-inside:avoid; }} }}
+</style></head><body>
+<div class="actions"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div>
+<h1>Relatório de peças filtradas</h1><div class="meta">Gerado em {html.escape(_gerado)} | Total de peças: {len(_df_relatorio_pecas)}</div>
+{_tabela_pecas_html}
+<div class="total">Total de peças: {len(_df_relatorio_pecas)}</div>
+</body></html>'''
+
+st.markdown("---")
+st.subheader("🖨️ Relatório para impressão das peças filtradas")
+st.caption(f"O relatório considera a seleção final atual: {len(_df_relatorio_pecas)} peças.")
+if _colunas_relatorio_ausentes:
+    st.warning(
+        "Estas colunas não foram encontradas na base e aparecerão em branco no relatório: "
+        + ", ".join(_colunas_relatorio_ausentes)
+    )
+st.download_button(
+    label="🖨️ Gerar relatório de peças para impressão",
+    data=_montar_relatorio_impressao_pecas().encode("utf-8"),
+    file_name="relatorio_pecas_filtradas.html",
+    mime="text/html",
+    key="download_relatorio_pecas_impressao",
+    help="Abra o arquivo baixado e use Imprimir / Salvar como PDF para imprimir ou gerar PDF."
 )
 
 
