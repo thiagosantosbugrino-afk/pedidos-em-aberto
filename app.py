@@ -1162,42 +1162,6 @@ tipos_producao_global = st.sidebar.multiselect(
 )
 
 # ===================================
-# FILTRO DE DIMENSÕES DAS PEÇAS
-# ===================================
-# A mesma faixa é comparada com Largura OU Altura. Portanto, a orientação
-# da peça não altera o resultado do filtro.
-_colunas_dimensao_base = [c for c in ("Largura", "Altura") if c in df_base.columns]
-_dimensoes_disponiveis = pd.concat(
-    [pd.to_numeric(df_base[c], errors="coerce") for c in _colunas_dimensao_base],
-    ignore_index=True
-).dropna() if _colunas_dimensao_base else pd.Series(dtype=float)
-
-filtro_dimensoes_pecas = None
-filtro_dimensoes_pecas_manuais = None
-incluir_dimensoes_manuais = False
-
-if not _dimensoes_disponiveis.empty:
-    _dimensao_min = float(_dimensoes_disponiveis.min())
-    _dimensao_max = float(_dimensoes_disponiveis.max())
-    st.sidebar.markdown("### 📏 Dimensões das peças")
-
-    if _dimensao_min < _dimensao_max:
-        filtro_dimensoes_pecas = st.sidebar.slider(
-            "Dimensões das peças (mm)",
-            min_value=_dimensao_min,
-            max_value=_dimensao_max,
-            value=(_dimensao_min, _dimensao_max),
-            step=1.0,
-            format="%d",
-            key="filtro_dimensoes_pecas",
-            help="Inclui a peça quando a largura OU a altura estiver dentro do intervalo selecionado."
-        )
-    else:
-        filtro_dimensoes_pecas = (_dimensao_min, _dimensao_max)
-        st.sidebar.caption(f"Dimensão disponível: {_dimensao_min:g} mm")
-
-
-# ===================================
 # PROGRAMAÇÃO DE CARGA - FILTRO POR DIA
 # ===================================
 
@@ -1577,6 +1541,68 @@ if tipos_producao_global and coluna_tipo_dados is not None:
     df = df[tipos_coluna_normalizados.isin(chaves_global)].copy()
 
 # ===================================
+# FILTRO GLOBAL DE DIMENSÕES DAS PEÇAS
+# ===================================
+# Este filtro atua somente sobre a base principal já submetida aos filtros
+# globais existentes. Uma peça é considerada quando Largura OU Altura
+# estiver dentro do intervalo selecionado.
+def _localizar_coluna_dimensao(dataframe, nome):
+    aliases = {nome.casefold(), f"{nome.casefold()} (mm)"}
+    for coluna in dataframe.columns:
+        texto = str(coluna).strip().casefold()
+        if texto in aliases:
+            return coluna
+    return None
+
+_col_largura_dim = _localizar_coluna_dimensao(df_base, "largura")
+_col_altura_dim = _localizar_coluna_dimensao(df_base, "altura")
+
+if _col_largura_dim is not None and _col_altura_dim is not None:
+    _larguras_dim_base = pd.to_numeric(
+        df_base[_col_largura_dim].astype("string").str.replace(",", ".", regex=False),
+        errors="coerce"
+    )
+    _alturas_dim_base = pd.to_numeric(
+        df_base[_col_altura_dim].astype("string").str.replace(",", ".", regex=False),
+        errors="coerce"
+    )
+    _dimensoes_validas = pd.concat(
+        [_larguras_dim_base, _alturas_dim_base], ignore_index=True
+    ).dropna()
+    _dimensoes_validas = _dimensoes_validas[_dimensoes_validas > 0]
+
+    if not _dimensoes_validas.empty:
+        _dim_min = int(math.floor(float(_dimensoes_validas.min())))
+        _dim_max = int(math.ceil(float(_dimensoes_validas.max())))
+        st.sidebar.subheader("📐 Dimensões das peças")
+        dimensoes_pecas = st.sidebar.slider(
+            "Dimensões das peças (mm)",
+            min_value=_dim_min,
+            max_value=max(_dim_min, _dim_max),
+            value=(_dim_min, max(_dim_min, _dim_max)),
+            step=1,
+            format="%d",
+            key="dimensoes_pecas"
+        )
+
+        # O intervalo completo equivale a filtro inativo.
+        if dimensoes_pecas != (_dim_min, max(_dim_min, _dim_max)):
+            _largura_df = pd.to_numeric(
+                df[_col_largura_dim].astype("string").str.replace(",", ".", regex=False),
+                errors="coerce"
+            )
+            _altura_df = pd.to_numeric(
+                df[_col_altura_dim].astype("string").str.replace(",", ".", regex=False),
+                errors="coerce"
+            )
+            _min_dim_sel, _max_dim_sel = dimensoes_pecas
+            _mask_dimensoes = (
+                _largura_df.between(_min_dim_sel, _max_dim_sel, inclusive="both")
+                | _altura_df.between(_min_dim_sel, _max_dim_sel, inclusive="both")
+            )
+            df = df[_mask_dimensoes].copy()
+
+# ===================================
 # BASE FILTRADA
 # ===================================
 
@@ -1761,31 +1787,24 @@ tipos_producao_manuais = st.sidebar.multiselect(
 )
 
 # ===================================
-# DIMENSÕES DAS PEÇAS MANUAIS - INCLUSÃO ADICIONAL
+# DIMENSÕES DAS PEÇAS MANUAIS
 # ===================================
-# Este filtro fica logo abaixo de "Tipo de produção manual" e acrescenta
-# peças à seleção existente, sem atuar como filtro independente.
-if not _dimensoes_disponiveis.empty:
+# Esta seleção é uma inclusão adicional: não substitui a base principal e
+# não funciona isoladamente. As peças selecionadas são somadas a df_final
+# usando a mesma base/período das demais inclusões manuais.
+if _col_largura_dim is not None and _col_altura_dim is not None and not _dimensoes_validas.empty:
     st.sidebar.subheader("📐 Dimensões das peças manuais")
-    incluir_dimensoes_manuais = st.sidebar.checkbox(
-        "Incluir peças manualmente por dimensões",
-        value=False,
-        key="incluir_dimensoes_pecas_manuais",
-        help="Acrescenta peças quando a largura OU a altura estiver no intervalo informado. Não substitui os filtros principais."
+    dimensoes_pecas_manuais = st.sidebar.slider(
+        "Dimensões das peças manuais (mm)",
+        min_value=_dim_min,
+        max_value=max(_dim_min, _dim_max),
+        value=(_dim_min, max(_dim_min, _dim_max)),
+        step=1,
+        format="%d",
+        key="dimensoes_pecas_manuais"
     )
-    if incluir_dimensoes_manuais and _dimensao_min < _dimensao_max:
-        filtro_dimensoes_pecas_manuais = st.sidebar.slider(
-            "Intervalo de dimensões manuais (mm)",
-            min_value=_dimensao_min,
-            max_value=_dimensao_max,
-            value=(_dimensao_min, _dimensao_max),
-            step=1.0,
-            format="%d",
-            key="filtro_dimensoes_pecas_manuais",
-            help="Acrescenta à visualização peças que tenham pelo menos um dos lados dentro deste intervalo."
-        )
-    elif incluir_dimensoes_manuais:
-        filtro_dimensoes_pecas_manuais = (_dimensao_min, _dimensao_max)
+else:
+    dimensoes_pecas_manuais = None
 
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
@@ -1871,52 +1890,37 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
         [df_final, df_extra_tipos], ignore_index=True, sort=False
     )
 
-# Aplica o filtro principal de dimensões depois da união das bases globais e
-# das inclusões manuais já existentes. Uma peça passa se Largura OU Altura
-# estiver no intervalo selecionado, independentemente da orientação.
-if filtro_dimensoes_pecas is not None:
-    _mascara_dimensao_principal = pd.Series(False, index=df_final.index)
-    _tem_medida_dimensao = pd.Series(False, index=df_final.index)
-    for _coluna_dimensao in ("Largura", "Altura"):
-        if _coluna_dimensao in df_final.columns:
-            _valores_dimensao = pd.to_numeric(
-                df_final[_coluna_dimensao], errors="coerce"
-            )
-            _tem_medida_dimensao |= _valores_dimensao.notna()
-            _mascara_dimensao_principal |= _valores_dimensao.between(
-                filtro_dimensoes_pecas[0],
-                filtro_dimensoes_pecas[1],
-                inclusive="both"
-            )
-    # Mantém registros sem nenhuma dimensão informada, como no comportamento anterior.
-    df_final = df_final[
-        _mascara_dimensao_principal | ~_tem_medida_dimensao
-    ].copy()
-
-# Inclusão manual adicional por dimensões. Consulta a base do período principal
-# sem restringir por filtros globais e soma os resultados à seleção existente.
-if incluir_dimensoes_manuais and filtro_dimensoes_pecas_manuais is not None:
-    _mascara_dimensao_manual = pd.Series(False, index=df_base_manuais_periodo.index)
-    for _coluna_dimensao_manual in ("Largura", "Altura"):
-        if _coluna_dimensao_manual in df_base_manuais_periodo.columns:
-            _valores_dimensao_manual = pd.to_numeric(
-                df_base_manuais_periodo[_coluna_dimensao_manual], errors="coerce"
-            )
-            _mascara_dimensao_manual |= _valores_dimensao_manual.between(
-                filtro_dimensoes_pecas_manuais[0],
-                filtro_dimensoes_pecas_manuais[1],
-                inclusive="both"
-            )
-    _df_extra_dimensoes_manuais = df_base_manuais_periodo[
-        _mascara_dimensao_manual
-    ].copy()
+# 4) DIMENSÕES MANUAIS: inclusão adicional na base principal do período,
+# sem substituir nem alterar os filtros manuais já existentes. A peça entra
+# quando Largura OU Altura estiver no intervalo escolhido. O intervalo
+# completo é considerado inativo para não acrescentar toda a base.
+if (
+    dimensoes_pecas_manuais is not None
+    and dimensoes_pecas_manuais != (_dim_min, max(_dim_min, _dim_max))
+    and _col_largura_dim in df_base_manuais_periodo.columns
+    and _col_altura_dim in df_base_manuais_periodo.columns
+):
+    _largura_manual_dim = pd.to_numeric(
+        df_base_manuais_periodo[_col_largura_dim].astype("string").str.replace(",", ".", regex=False),
+        errors="coerce"
+    )
+    _altura_manual_dim = pd.to_numeric(
+        df_base_manuais_periodo[_col_altura_dim].astype("string").str.replace(",", ".", regex=False),
+        errors="coerce"
+    )
+    _min_manual_dim, _max_manual_dim = dimensoes_pecas_manuais
+    _mask_dimensoes_manuais = (
+        _largura_manual_dim.between(_min_manual_dim, _max_manual_dim, inclusive="both")
+        | _altura_manual_dim.between(_min_manual_dim, _max_manual_dim, inclusive="both")
+    )
+    df_extra_dimensoes = df_base_manuais_periodo[_mask_dimensoes_manuais].copy()
     df_final = pd.concat(
-        [df_final, _df_extra_dimensoes_manuais],
-        ignore_index=True,
-        sort=False
+        [df_final, df_extra_dimensoes], ignore_index=True, sort=False
     )
 
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
+# O identificador permanece igual mesmo quando a linha passa por filtros
+# diferentes ou quando alguma coluna é normalizada no dataframe principal.
 # Linhas distintas do mesmo Pedido são preservadas.
 if "_id_registro_origem" in df_final.columns:
     df_final = df_final.drop_duplicates(
@@ -5809,16 +5813,12 @@ if pedidos_manuais_resumo:
 # Inclui outros filtros relevantes da sessão, evitando dados técnicos e duplicações.
 palavras_filtro_resumo = (
     "filtro", "produto", "tipo", "status", "previs", "data", "cliente",
-    "pedido", "busca", "selecion", "periodo", "período", "rota", "pc", "dia",
-    "largura", "altura"
+    "pedido", "busca", "selecion", "periodo", "período", "rota", "pc", "dia"
 )
 chaves_ja_exibidas = {
     "rotas_sel", "pcs_sel", "produtos_sel", "tipos_producao_global",
     "periodo_programacao_inicio", "periodo_programacao_fim", "dias_programacao_carga",
-    "material_chapa_selecionado", "material_chapa", "mostrar_base_filtrada",
-    "filtro_largura_pecas", "filtro_altura_pecas", "filtro_dimensoes_pecas",
-    "filtro_dimensoes_pecas_manuais", "incluir_dimensoes_pecas_manuais",
-    "altura_chapa_esi04", "largura_chapa_esi04"
+    "material_chapa_selecionado", "material_chapa", "mostrar_base_filtrada"
 }
 for chave, valor in st.session_state.items():
     chave_texto = str(chave)
@@ -5826,10 +5826,8 @@ for chave, valor in st.session_state.items():
     if (
         chave_lower in chaves_ja_exibidas
         or chave_lower == "_assinatura_periodo_principal_rotas_manuais"
+        or chave_lower in {"dimensoes_pecas", "dimensoes_pecas_manuais"}
         or "material_chapa" in chave_lower
-        or "chapa_esi04" in chave_lower
-        or chave_lower.startswith(("filtro_largura_pecas", "filtro_altura_pecas", "filtro_dimensoes_pecas"))
-        or chave_lower in {"altura_chapa_esi04", "largura_chapa_esi04"}
     ):
         continue
     if not any(palavra in chave_lower for palavra in palavras_filtro_resumo):
