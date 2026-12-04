@@ -6167,6 +6167,6 @@ st.download_button(
     file_name="relatorio_pedidos_em_aberto.html",
     mime="text/html",
     key="download_relatorio_html",
-    help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
+    help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis.",
 
-))
+)
