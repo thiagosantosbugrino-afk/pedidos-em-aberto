@@ -1162,43 +1162,57 @@ tipos_producao_global = st.sidebar.multiselect(
 )
 
 # ===================================
-# FILTRO ÚNICO DE DIMENSÃO DAS PEÇAS
+# FILTROS DE DIMENSÃO DAS PEÇAS
 # ===================================
-# Usa sempre o menor lado da peça, independentemente da orientação.
-# Ex.: 60 x 1500 e 1500 x 60 têm menor dimensão igual a 60 mm.
-filtro_menor_dimensao_pecas = None
+# Os limites são aplicados considerando as duas orientações da peça:
+# (Largura dentro da faixa E Altura dentro da faixa) OU o inverso.
+filtro_largura_min_pecas = None
+filtro_largura_max_pecas = None
+filtro_altura_min_pecas = None
+filtro_altura_max_pecas = None
 
 if "Largura" in df_base.columns and "Altura" in df_base.columns:
     _larguras_dim_base = pd.to_numeric(df_base["Largura"], errors="coerce")
     _alturas_dim_base = pd.to_numeric(df_base["Altura"], errors="coerce")
-    _menores_dimensoes_base = pd.concat(
-        [_larguras_dim_base, _alturas_dim_base], axis=1
-    ).min(axis=1).dropna()
+    _dimensoes_validas_base = pd.concat(
+        [_larguras_dim_base, _alturas_dim_base], ignore_index=True
+    ).dropna()
 
-    if not _menores_dimensoes_base.empty:
-        _menor_dim_min = float(_menores_dimensoes_base.min())
-        _menor_dim_max = float(_menores_dimensoes_base.max())
+    if not _dimensoes_validas_base.empty:
+        _dim_global_min = float(_dimensoes_validas_base.min())
+        _dim_global_max = float(_dimensoes_validas_base.max())
+        _largura_min_base = float(_larguras_dim_base.min()) if _larguras_dim_base.notna().any() else _dim_global_min
+        _largura_max_base = float(_larguras_dim_base.max()) if _larguras_dim_base.notna().any() else _dim_global_max
+        _altura_min_base = float(_alturas_dim_base.min()) if _alturas_dim_base.notna().any() else _dim_global_min
+        _altura_max_base = float(_alturas_dim_base.max()) if _alturas_dim_base.notna().any() else _dim_global_max
+
         st.sidebar.markdown("### 📏 Dimensões das peças")
-        st.sidebar.caption("Referência: menor lado de cada peça, considerando as duas orientações.")
+        st.sidebar.caption("Os filtros consideram as duas orientações: largura × altura ou altura × largura.")
+        _col_ref_min, _col_ref_max = st.sidebar.columns(2)
+        _col_ref_min.metric("Menor dimensão encontrada", f"{_dim_global_min:g} mm")
+        _col_ref_max.metric("Maior dimensão encontrada", f"{_dim_global_max:g} mm")
 
-        # Referências calculadas sobre toda a base, sem criar filtros adicionais.
-        _col_dim_min, _col_dim_max = st.sidebar.columns(2)
-        _col_dim_min.metric("Menor encontrada", f"{_menor_dim_min:g} mm")
-        _col_dim_max.metric("Maior encontrada", f"{_menor_dim_max:g} mm")
+        st.sidebar.markdown("**Largura (mm)**")
+        _col_larg_min, _col_larg_max = st.sidebar.columns(2)
+        filtro_largura_min_pecas = _col_larg_min.number_input(
+            "Largura mínima", min_value=_dim_global_min, max_value=_dim_global_max,
+            value=_dim_global_min, step=1.0, key="filtro_largura_min_pecas"
+        )
+        filtro_largura_max_pecas = _col_larg_max.number_input(
+            "Largura máxima", min_value=_dim_global_min, max_value=_dim_global_max,
+            value=_dim_global_max, step=1.0, key="filtro_largura_max_pecas"
+        )
 
-        if _menor_dim_min < _menor_dim_max:
-            filtro_menor_dimensao_pecas = st.sidebar.slider(
-                "Faixa da menor dimensão (mm)",
-                min_value=_menor_dim_min,
-                max_value=_menor_dim_max,
-                value=(_menor_dim_min, _menor_dim_max),
-                step=1.0,
-                key="filtro_menor_dimensao_pecas",
-                help="Filtra pela menor medida da peça. Ex.: 60 x 1500 e 1500 x 60 são tratados como 60 mm.",
-            )
-        else:
-            filtro_menor_dimensao_pecas = (_menor_dim_min, _menor_dim_max)
-            st.sidebar.caption("Todas as peças têm a mesma menor dimensão.")
+        st.sidebar.markdown("**Altura (mm)**")
+        _col_alt_min, _col_alt_max = st.sidebar.columns(2)
+        filtro_altura_min_pecas = _col_alt_min.number_input(
+            "Altura mínima", min_value=_dim_global_min, max_value=_dim_global_max,
+            value=_dim_global_min, step=1.0, key="filtro_altura_min_pecas"
+        )
+        filtro_altura_max_pecas = _col_alt_max.number_input(
+            "Altura máxima", min_value=_dim_global_min, max_value=_dim_global_max,
+            value=_dim_global_max, step=1.0, key="filtro_altura_max_pecas"
+        )
 
 # ===================================
 # PROGRAMAÇÃO DE CARGA - FILTRO POR DIA
@@ -1861,65 +1875,49 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
         [df_final, df_extra_tipos], ignore_index=True, sort=False
     )
 
-# 4) DIMENSÕES MANUAIS: busca na base original usando o mesmo filtro único.
+# 4) DIMENSÕES MANUAIS: inclui a peça se qualquer um dos lados
+# estiver dentro de qualquer uma das faixas informadas.
 _ids_dimensoes_manuais = set()
-if incluir_dimensoes_manualmente and filtro_menor_dimensao_pecas is not None:
-    _larguras_base_manual = pd.to_numeric(
-        df_base_manuais_periodo.get("Largura"), errors="coerce"
+if incluir_dimensoes_manualmente and all(v is not None for v in (
+    filtro_largura_min_pecas, filtro_largura_max_pecas,
+    filtro_altura_min_pecas, filtro_altura_max_pecas,
+)):
+    _larguras_base_manual = pd.to_numeric(df_base_manuais_periodo["Largura"], errors="coerce")
+    _alturas_base_manual = pd.to_numeric(df_base_manuais_periodo["Altura"], errors="coerce")
+    _mascara_dimensoes_manuais = (
+        _larguras_base_manual.between(filtro_largura_min_pecas, filtro_largura_max_pecas)
+        | _larguras_base_manual.between(filtro_altura_min_pecas, filtro_altura_max_pecas)
+        | _alturas_base_manual.between(filtro_largura_min_pecas, filtro_largura_max_pecas)
+        | _alturas_base_manual.between(filtro_altura_min_pecas, filtro_altura_max_pecas)
     )
-    _alturas_base_manual = pd.to_numeric(
-        df_base_manuais_periodo.get("Altura"), errors="coerce"
-    )
-    _menor_lado_base_manual = pd.concat(
-        [_larguras_base_manual, _alturas_base_manual], axis=1
-    ).min(axis=1)
-    _mascara_dimensoes_manuais = _menor_lado_base_manual.between(
-        filtro_menor_dimensao_pecas[0],
-        filtro_menor_dimensao_pecas[1],
-        inclusive="both",
-    )
-    df_extra_dimensoes = df_base_manuais_periodo[
-        _mascara_dimensoes_manuais
-    ].copy()
+    df_extra_dimensoes = df_base_manuais_periodo[_mascara_dimensoes_manuais].copy()
 
     if "_id_registro_origem" in df_extra_dimensoes.columns:
         _ids_dimensoes_manuais = set(
             df_extra_dimensoes["_id_registro_origem"].dropna().tolist()
         )
-
-    df_final = pd.concat(
-        [df_final, df_extra_dimensoes], ignore_index=True, sort=False
-    )
+    df_final = pd.concat([df_final, df_extra_dimensoes], ignore_index=True, sort=False)
 
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
-# Linhas distintas do mesmo Pedido são preservadas.
 if "_id_registro_origem" in df_final.columns:
-    df_final = df_final.drop_duplicates(
-        subset=["_id_registro_origem"],
-        keep="first"
-    ).copy()
-    df_final["_inclusao_manual_dimensoes"] = (
-        df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
-    )
+    df_final = df_final.drop_duplicates(subset=["_id_registro_origem"], keep="first").copy()
+    df_final["_inclusao_manual_dimensoes"] = df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
 
-# Filtro global único: mantém peças cuja menor dimensão esteja no intervalo.
-# A orientação não importa: 60 x 1500 e 1500 x 60 são equivalentes.
-if filtro_menor_dimensao_pecas is not None:
-    _larguras_finais = pd.to_numeric(
-        df_final["Largura"], errors="coerce"
-    ) if "Largura" in df_final.columns else pd.Series(float("nan"), index=df_final.index)
-    _alturas_finais = pd.to_numeric(
-        df_final["Altura"], errors="coerce"
-    ) if "Altura" in df_final.columns else pd.Series(float("nan"), index=df_final.index)
-    _menor_lado_final = pd.concat(
-        [_larguras_finais, _alturas_finais], axis=1
-    ).min(axis=1)
-    _mascara_dimensoes = _menor_lado_final.between(
-        filtro_menor_dimensao_pecas[0],
-        filtro_menor_dimensao_pecas[1],
-        inclusive="both",
+# Filtro global: mantém a peça se pelo menos uma das duas dimensões
+# estiver dentro de qualquer uma das faixas, independentemente da orientação.
+if all(v is not None for v in (
+    filtro_largura_min_pecas, filtro_largura_max_pecas,
+    filtro_altura_min_pecas, filtro_altura_max_pecas,
+)) and "Largura" in df_final.columns and "Altura" in df_final.columns:
+    _larguras_finais = pd.to_numeric(df_final["Largura"], errors="coerce")
+    _alturas_finais = pd.to_numeric(df_final["Altura"], errors="coerce")
+    _mascara_dimensoes_global = (
+        _larguras_finais.between(filtro_largura_min_pecas, filtro_largura_max_pecas)
+        | _larguras_finais.between(filtro_altura_min_pecas, filtro_altura_max_pecas)
+        | _alturas_finais.between(filtro_largura_min_pecas, filtro_largura_max_pecas)
+        | _alturas_finais.between(filtro_altura_min_pecas, filtro_altura_max_pecas)
     )
-    df_final = df_final[_mascara_dimensoes].copy()
+    df_final = df_final[_mascara_dimensoes_global].copy()
 
 # Remove identificadores e marcadores internos antes das demais ferramentas.
 df_final = df_final.drop(
