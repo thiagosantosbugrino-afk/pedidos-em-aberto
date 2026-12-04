@@ -6035,7 +6035,7 @@ def _coluna_relatorio_pecas(dataframe, candidatos):
     return None
 
 _colunas_relatorio_pecas = [
-    ("Número do pedido", _coluna_relatorio_pecas(df_final, ["Pedido", "Nº Pedido", "Numero do Pedido", "Número do Pedido"])),
+    ("Pedido", _coluna_relatorio_pecas(df_final, ["Pedido", "Nº Pedido", "Numero do Pedido", "Número do Pedido"])),
     ("Cliente", _coluna_relatorio_pecas(df_final, ["Cliente", "Nome do Cliente"])),
     ("Produto", _coluna_relatorio_pecas(df_final, ["Produto"])),
     ("Tipo de produção", coluna_tipo_dados if coluna_tipo_dados is not None and coluna_tipo_dados in df_final.columns else _coluna_relatorio_pecas(df_final, ["Tipo de produção", "Tipo de producao"])),
@@ -6096,7 +6096,7 @@ def _montar_relatorio_impressao_pecas():
 body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; }}
 h1 {{ color:#12345a; margin-bottom:4px; }} .meta {{ color:#64748b; margin-bottom:18px; font-size:12px; }}
 .actions {{ margin:0 0 18px; }} button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:10px 16px; font-weight:bold; cursor:pointer; }}
-table {{ border-collapse:collapse; width:auto; max-width:100%; table-layout:auto; font-size:9px; margin:0; }}
+table {{ border-collapse:collapse; width:auto; max-width:100%; table-layout:auto; font-size:10px; margin:0; }}
 th {{ background:#eaf0f7; color:#12345a; }}
 th,td {{ border:1px solid #cbd5e1; padding:4px 5px; text-align:center; vertical-align:middle; white-space:nowrap; }}
 tbody tr:nth-child(even) {{ background:#f8fafc; }} .linha-totais th {{ background:#dce7f3; font-weight:bold; }} .total {{ margin-top:12px; font-weight:bold; }}
@@ -6105,7 +6105,7 @@ tbody tr:nth-child(even) {{ background:#f8fafc; }} .linha-totais th {{ backgroun
   h1 {{ font-size:18px; }}
   .meta {{ margin-bottom:8px; }}
   .actions {{ display:none; }}
-  table {{ width:auto; max-width:100%; font-size:8px; }}
+  table {{ width:auto; max-width:100%; font-size:9px; }}
   th,td {{ padding:2px 3px; }}
   thead {{ display:table-header-group; }}
   tr {{ break-inside:avoid; }}
@@ -6268,5 +6268,3 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
-
-
