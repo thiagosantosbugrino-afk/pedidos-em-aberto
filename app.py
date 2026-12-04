@@ -6096,9 +6096,20 @@ def _montar_relatorio_impressao_pecas():
 body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; }}
 h1 {{ color:#12345a; margin-bottom:4px; }} .meta {{ color:#64748b; margin-bottom:18px; font-size:12px; }}
 .actions {{ margin:0 0 18px; }} button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:10px 16px; font-weight:bold; cursor:pointer; }}
-table {{ border-collapse:collapse; width:100%; table-layout:auto; font-size:10px; }} th {{ background:#eaf0f7; color:#12345a; }} th,td {{ border:1px solid #cbd5e1; padding:6px 7px; text-align:center; vertical-align:middle; white-space:nowrap; }}
+table {{ border-collapse:collapse; width:auto; max-width:100%; table-layout:auto; font-size:9px; margin:0; }}
+th {{ background:#eaf0f7; color:#12345a; }}
+th,td {{ border:1px solid #cbd5e1; padding:4px 5px; text-align:center; vertical-align:middle; white-space:nowrap; }}
 tbody tr:nth-child(even) {{ background:#f8fafc; }} .linha-totais th {{ background:#dce7f3; font-weight:bold; }} .total {{ margin-top:12px; font-weight:bold; }}
-@media print {{ body {{ margin:0; }} .actions {{ display:none; }} thead {{ display:table-header-group; }} tr {{ break-inside:avoid; }} }}
+@media print {{
+  body {{ margin:0; }}
+  h1 {{ font-size:18px; }}
+  .meta {{ margin-bottom:8px; }}
+  .actions {{ display:none; }}
+  table {{ width:auto; max-width:100%; font-size:8px; }}
+  th,td {{ padding:2px 3px; }}
+  thead {{ display:table-header-group; }}
+  tr {{ break-inside:avoid; }}
+}}
 </style></head><body>
 <div class="actions"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div>
 <h1>Relatório de peças filtradas</h1><div class="meta">Gerado em {html.escape(_gerado)} | Total de peças: {len(_df_relatorio_pecas)}</div>
@@ -6257,4 +6268,5 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
+
 
