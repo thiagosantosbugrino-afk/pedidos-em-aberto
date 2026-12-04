@@ -1938,39 +1938,120 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
         [df_final, df_extra_tipos], ignore_index=True, sort=False
     )
 
-# 4) DIMENSÕES MANUAIS: busca na base original, no período principal.
-# A inclusão adicional não isenta a peça dos filtros globais de dimensão.
+# 4) DIMENSÕES MANUAIS
+# Funciona com a mesma lógica do filtro global de dimensões,
+# mas acrescenta os resultados aos demais filtros manuais.
+# Considera a peça na posição normal ou girada em 90 graus.
 _ids_dimensoes_manuais = set()
+
 if incluir_dimensoes_manualmente and (
-    filtro_largura_manual is not None or filtro_altura_manual is not None
+    filtro_largura_manual is not None
+    or filtro_altura_manual is not None
 ):
-    _mascara_largura_manual = pd.Series(
-        False, index=df_base_manuais_periodo.index
-    )
-    _mascara_altura_manual = pd.Series(
-        False, index=df_base_manuais_periodo.index
+
+    _larguras_manual = (
+        pd.to_numeric(
+            df_base_manuais_periodo["Largura"],
+            errors="coerce"
+        )
+        if "Largura" in df_base_manuais_periodo.columns
+        else pd.Series(float("nan"), index=df_base_manuais_periodo.index)
     )
 
-    if filtro_largura_manual is not None and "Largura" in df_base_manuais_periodo.columns:
-        _larguras_base_manual = pd.to_numeric(
-            df_base_manuais_periodo["Largura"], errors="coerce"
+    _alturas_manual = (
+        pd.to_numeric(
+            df_base_manuais_periodo["Altura"],
+            errors="coerce"
         )
-        _mascara_largura_manual = _larguras_base_manual.between(
-            filtro_largura_manual[0], filtro_largura_manual[1],
+        if "Altura" in df_base_manuais_periodo.columns
+        else pd.Series(float("nan"), index=df_base_manuais_periodo.index)
+    )
+
+    # Verifica largura e altura na orientação normal.
+    _largura_manual_ok = pd.Series(
+        True, index=df_base_manuais_periodo.index
+    )
+
+    _altura_manual_ok = pd.Series(
+        True, index=df_base_manuais_periodo.index
+    )
+
+    if filtro_largura_manual is not None:
+        _largura_manual_ok = _larguras_manual.between(
+            filtro_largura_manual[0],
+            filtro_largura_manual[1],
             inclusive="both"
         )
 
-    if filtro_altura_manual is not None and "Altura" in df_base_manuais_periodo.columns:
-        _alturas_base_manual = pd.to_numeric(
-            df_base_manuais_periodo["Altura"], errors="coerce"
-        )
-        _mascara_altura_manual = _alturas_base_manual.between(
-            filtro_altura_manual[0], filtro_altura_manual[1],
+    if filtro_altura_manual is not None:
+        _altura_manual_ok = _alturas_manual.between(
+            filtro_altura_manual[0],
+            filtro_altura_manual[1],
             inclusive="both"
+        )
+
+    if (
+        filtro_largura_manual is not None
+        and filtro_altura_manual is not None
+    ):
+        # Orientação normal.
+        _normal_manual = (
+            _largura_manual_ok & _altura_manual_ok
+        )
+
+        # Orientação girada em 90 graus.
+        _girada_manual = (
+            _alturas_manual.between(
+                filtro_largura_manual[0],
+                filtro_largura_manual[1],
+                inclusive="both"
+            )
+            &
+            _larguras_manual.between(
+                filtro_altura_manual[0],
+                filtro_altura_manual[1],
+                inclusive="both"
+            )
+        )
+
+        _mascara_manual_dimensoes = (
+            _normal_manual | _girada_manual
+        )
+
+    elif filtro_largura_manual is not None:
+        # Com apenas largura selecionada, procura em qualquer eixo.
+        _mascara_manual_dimensoes = (
+            _larguras_manual.between(
+                filtro_largura_manual[0],
+                filtro_largura_manual[1],
+                inclusive="both"
+            )
+            |
+            _alturas_manual.between(
+                filtro_largura_manual[0],
+                filtro_largura_manual[1],
+                inclusive="both"
+            )
+        )
+
+    else:
+        # Com apenas altura selecionada, procura em qualquer eixo.
+        _mascara_manual_dimensoes = (
+            _alturas_manual.between(
+                filtro_altura_manual[0],
+                filtro_altura_manual[1],
+                inclusive="both"
+            )
+            |
+            _larguras_manual.between(
+                filtro_altura_manual[0],
+                filtro_altura_manual[1],
+                inclusive="both"
+            )
         )
 
     df_extra_dimensoes = df_base_manuais_periodo[
-        _mascara_largura_manual | _mascara_altura_manual
+        _mascara_manual_dimensoes
     ].copy()
 
     if "_id_registro_origem" in df_extra_dimensoes.columns:
@@ -1978,8 +2059,12 @@ if incluir_dimensoes_manualmente and (
             df_extra_dimensoes["_id_registro_origem"].dropna().tolist()
         )
 
+    # UNIÃO: acrescenta as peças às inclusões de pedidos,
+    # rotas e tipos de produção.
     df_final = pd.concat(
-        [df_final, df_extra_dimensoes], ignore_index=True, sort=False
+        [df_final, df_extra_dimensoes],
+        ignore_index=True,
+        sort=False
     )
 
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
