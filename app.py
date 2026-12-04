@@ -1793,15 +1793,16 @@ tipos_producao_manuais = st.sidebar.multiselect(
 # ===================================
 # DIMENSÕES DAS PEÇAS - INCLUSÃO MANUAL
 # ===================================
-# Busca peças adicionais na base original. A regra é LARGURA OU ALTURA.
+# Busca peças adicionais na base original; o filtro global final de dimensões
+# continua obrigatório e exige que todas as dimensões filtradas sejam atendidas.
 st.sidebar.markdown("### 📐 Dimensões das peças – inclusão manual")
 incluir_dimensoes_manualmente = st.sidebar.checkbox(
     "Adicionar peças por dimensão",
     value=False,
     key="incluir_dimensoes_manualmente",
     help=(
-        "Busca peças adicionais na base original. Basta que a largura OU "
-        "a altura esteja dentro do intervalo selecionado."
+        "Busca peças adicionais na base original. As peças incluídas ainda "
+        "precisam respeitar os filtros globais de largura e altura."
     )
 )
 
@@ -1938,7 +1939,7 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
     )
 
 # 4) DIMENSÕES MANUAIS: busca na base original, no período principal.
-# Basta que LARGURA OU ALTURA esteja dentro do intervalo escolhido.
+# A inclusão adicional não isenta a peça dos filtros globais de dimensão.
 _ids_dimensoes_manuais = set()
 if incluir_dimensoes_manualmente and (
     filtro_largura_manual is not None or filtro_altura_manual is not None
@@ -1992,8 +1993,8 @@ if "_id_registro_origem" in df_final.columns:
         df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
     )
 
-# Filtros globais de dimensão com regra LARGURA OU ALTURA.
-# Inclusões manuais por dimensão ficam isentas deste filtro global.
+# Filtros globais de dimensão: a peça precisa respeitar TODOS os intervalos
+# selecionados (LARGURA E ALTURA). Nenhuma inclusão manual pode ignorar esta regra.
 if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
     _larguras_finais = (
         pd.to_numeric(df_final["Largura"], errors="coerce")
@@ -2021,19 +2022,15 @@ if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
             inclusive="both"
         )
 
-    _dimensoes_ausentes = _larguras_finais.isna() & _alturas_finais.isna()
-    _inclusoes_manuais_dimensoes = (
-        df_final["_inclusao_manual_dimensoes"]
-        if "_inclusao_manual_dimensoes" in df_final.columns
-        else pd.Series(False, index=df_final.index)
-    )
+    # Se os dois filtros estiverem ativos, largura E altura devem estar dentro
+    # dos respectivos intervalos. Se apenas um estiver disponível, aplica-se ele.
+    _mascara_dimensoes = pd.Series(True, index=df_final.index)
+    if filtro_largura_pecas is not None:
+        _mascara_dimensoes &= _largura_dentro_filtro
+    if filtro_altura_pecas is not None:
+        _mascara_dimensoes &= _altura_dentro_filtro
 
-    df_final = df_final[
-        _largura_dentro_filtro
-        | _altura_dentro_filtro
-        | _dimensoes_ausentes
-        | _inclusoes_manuais_dimensoes
-    ].copy()
+    df_final = df_final[_mascara_dimensoes].copy()
 
 # Remove identificadores e marcadores internos antes das demais ferramentas.
 df_final = df_final.drop(
@@ -5969,6 +5966,22 @@ resumo_filtros_exportacao = pd.DataFrame(
     columns=["Filtro", "Valor selecionado"]
 )
 
+# Cópia exclusiva dos relatórios: oculta somente os seis parâmetros técnicos
+# de dimensões solicitados, sem alterar o resumo exibido no aplicativo.
+_filtros_ocultar_nos_relatorios = {
+    "altura chapa esi04",
+    "largura chapa esi04",
+    "filtro largura manual",
+    "filtro altura manual",
+    "filtro largura pecas",
+    "filtro altura pecas",
+}
+resumo_filtros_relatorios = resumo_filtros_exportacao.loc[
+    ~resumo_filtros_exportacao["Filtro"].astype(str).str.strip().str.casefold().isin(
+        _filtros_ocultar_nos_relatorios
+    )
+].copy()
+
 # Mantém o início do período das rotas manuais antes do fim no resumo.
 _pos_inicio_rotas = resumo_filtros_exportacao.index[
     resumo_filtros_exportacao["Filtro"].eq("Periodo Rotas Manuais Inicio")
@@ -6048,7 +6061,7 @@ def _montar_excel_todas_tabelas():
         ("PC X Produto", "tabela_pc_produto_exibicao"),
         ("Tipo Producao X Produto", "tabela_tipo_produto"),
         ("Detalhamento", "df_detalhe"),
-        ("Resumo dos Filtros", "resumo_filtros_exportacao"),
+        ("Resumo dos Filtros", "resumo_filtros_relatorios"),
     ]
 
     for nome_aba, nome_variavel in candidatos_tabelas:
@@ -6187,9 +6200,9 @@ def _montar_relatorio_html():
     # no HTML. As tabelas principais já representam as visualizações finais.
 
     resumo_html = (
-        resumo_filtros_exportacao.to_html(index=False, escape=True, border=0, classes="data-table summary-table")
-        if isinstance(globals().get("resumo_filtros_exportacao"), pd.DataFrame)
-        and not resumo_filtros_exportacao.empty
+        resumo_filtros_relatorios.to_html(index=False, escape=True, border=0, classes="data-table summary-table")
+        if isinstance(globals().get("resumo_filtros_relatorios"), pd.DataFrame)
+        and not resumo_filtros_relatorios.empty
         else '<p class="muted">Nenhum filtro específico foi identificado.</p>'
     )
 
@@ -6264,5 +6277,3 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
-
-
