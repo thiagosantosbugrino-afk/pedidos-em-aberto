@@ -1574,7 +1574,7 @@ if _col_largura_dim is not None and _col_altura_dim is not None:
         _dim_max = int(math.ceil(float(_dimensoes_validas.max())))
         _intervalo_dimensoes_completo = (_dim_min, max(_dim_min, _dim_max))
         mostrar_dimensoes_pecas = st.sidebar.checkbox(
-            "Mostrar Dimensões das peças", value=True, key="mostrar_dimensoes_pecas"
+            "Mostrar Dimensões das peças", value=False, key="mostrar_dimensoes_pecas"
         )
         if mostrar_dimensoes_pecas:
             st.sidebar.subheader("📐 Dimensões das peças")
@@ -1584,7 +1584,9 @@ if _col_largura_dim is not None and _col_altura_dim is not None:
                 step=1, format="%d", key="dimensoes_pecas"
             )
         else:
-            dimensoes_pecas = st.session_state.get("dimensoes_pecas", _intervalo_dimensoes_completo)
+            # Ao desmarcar, remove a seleção anterior e desativa o filtro.
+            st.session_state.pop("dimensoes_pecas", None)
+            dimensoes_pecas = _intervalo_dimensoes_completo
 
         # Considera qualquer um dos lados da peça, independentemente da orientação.
         if dimensoes_pecas != _intervalo_dimensoes_completo:
@@ -1793,7 +1795,7 @@ tipos_producao_manuais = st.sidebar.multiselect(
 dimensoes_pecas_manuais = None
 if _col_largura_dim is not None and _col_altura_dim is not None and not _dimensoes_validas.empty:
     mostrar_dimensoes_pecas_manuais = st.sidebar.checkbox(
-        "Mostrar Dimensões das peças manuais", value=True,
+        "Mostrar Dimensões das peças manuais", value=False,
         key="mostrar_dimensoes_pecas_manuais"
     )
     if mostrar_dimensoes_pecas_manuais:
@@ -1804,9 +1806,9 @@ if _col_largura_dim is not None and _col_altura_dim is not None and not _dimenso
             step=1, format="%d", key="dimensoes_pecas_manuais"
         )
     else:
-        dimensoes_pecas_manuais = st.session_state.get(
-            "dimensoes_pecas_manuais", _intervalo_dimensoes_completo
-        )
+        # Ao desmarcar, limpa o intervalo anterior e desativa a inclusão manual.
+        st.session_state.pop("dimensoes_pecas_manuais", None)
+        dimensoes_pecas_manuais = _intervalo_dimensoes_completo
 
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
