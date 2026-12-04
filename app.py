@@ -1190,7 +1190,7 @@ if "Largura" in df_base.columns:
                 value=(_largura_min, _largura_max),
                 step=1.0,
                 key="filtro_largura_pecas",
-                help="Considera a medida selecionada em qualquer orientação da peça (inclusive girada 90°)."
+                help="Exibe somente peças dentro do intervalo de largura selecionado."
             )
         else:
             filtro_largura_pecas = (_largura_min, _largura_max)
@@ -1218,7 +1218,7 @@ if "Altura" in df_base.columns:
                 value=(_altura_min, _altura_max),
                 step=1.0,
                 key="filtro_altura_pecas",
-                help="Considera a medida selecionada em qualquer orientação da peça (inclusive girada 90°)."
+                help="Exibe somente peças dentro do intervalo de altura selecionado."
             )
         else:
             filtro_altura_pecas = (_altura_min, _altura_max)
@@ -1789,71 +1789,6 @@ tipos_producao_manuais = st.sidebar.multiselect(
     )
 )
 
-
-# ===================================
-# DIMENSÕES DAS PEÇAS - INCLUSÃO MANUAL
-# ===================================
-# Busca peças adicionais na base original; o filtro global final de dimensões
-# continua obrigatório e exige que todas as dimensões filtradas sejam atendidas.
-st.sidebar.markdown("### 📐 Dimensões das peças – inclusão manual")
-incluir_dimensoes_manualmente = st.sidebar.checkbox(
-    "Adicionar peças por dimensão",
-    value=False,
-    key="incluir_dimensoes_manualmente",
-    help=(
-        "Busca peças adicionais na base original. As peças incluídas ainda "
-        "precisam respeitar os filtros globais de largura e altura."
-    )
-)
-
-filtro_largura_manual = None
-filtro_altura_manual = None
-
-if incluir_dimensoes_manualmente:
-    if "Largura" in df_base.columns:
-        _larguras_manuais_disponiveis = pd.to_numeric(
-            df_base["Largura"], errors="coerce"
-        ).dropna()
-        if not _larguras_manuais_disponiveis.empty:
-            _largura_manual_min = float(_larguras_manuais_disponiveis.min())
-            _largura_manual_max = float(_larguras_manuais_disponiveis.max())
-            if _largura_manual_min < _largura_manual_max:
-                filtro_largura_manual = st.sidebar.slider(
-                    "Largura para inclusão manual (mm)",
-                    min_value=_largura_manual_min,
-                    max_value=_largura_manual_max,
-                    value=(_largura_manual_min, _largura_manual_max),
-                    step=1.0,
-                    key="filtro_largura_manual",
-                )
-            else:
-                filtro_largura_manual = (_largura_manual_min, _largura_manual_max)
-
-    if "Altura" in df_base.columns:
-        _alturas_manuais_disponiveis = pd.to_numeric(
-            df_base["Altura"], errors="coerce"
-        ).dropna()
-        if not _alturas_manuais_disponiveis.empty:
-            _altura_manual_min = float(_alturas_manuais_disponiveis.min())
-            _altura_manual_max = float(_alturas_manuais_disponiveis.max())
-            if _altura_manual_min < _altura_manual_max:
-                filtro_altura_manual = st.sidebar.slider(
-                    "Altura para inclusão manual (mm)",
-                    min_value=_altura_manual_min,
-                    max_value=_altura_manual_max,
-                    value=(_altura_manual_min, _altura_manual_max),
-                    step=1.0,
-                    key="filtro_altura_manual",
-                )
-            else:
-                filtro_altura_manual = (_altura_manual_min, _altura_manual_max)
-
-    if filtro_largura_manual is None and filtro_altura_manual is None:
-        st.sidebar.warning(
-            "Não há medidas válidas de largura ou altura na base para inclusão manual."
-        )
-
-
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
 # ===================================
@@ -1938,210 +1873,45 @@ if tipos_producao_manuais and coluna_tipo_dados is not None:
         [df_final, df_extra_tipos], ignore_index=True, sort=False
     )
 
-# 4) DIMENSÕES MANUAIS
-# Funciona com a mesma lógica do filtro global de dimensões,
-# mas acrescenta os resultados aos demais filtros manuais.
-# Considera a peça na posição normal ou girada em 90 graus.
-_ids_dimensoes_manuais = set()
-
-if incluir_dimensoes_manualmente and (
-    filtro_largura_manual is not None
-    or filtro_altura_manual is not None
-):
-
-    _larguras_manual = (
-        pd.to_numeric(
-            df_base_manuais_periodo["Largura"],
-            errors="coerce"
-        )
-        if "Largura" in df_base_manuais_periodo.columns
-        else pd.Series(float("nan"), index=df_base_manuais_periodo.index)
-    )
-
-    _alturas_manual = (
-        pd.to_numeric(
-            df_base_manuais_periodo["Altura"],
-            errors="coerce"
-        )
-        if "Altura" in df_base_manuais_periodo.columns
-        else pd.Series(float("nan"), index=df_base_manuais_periodo.index)
-    )
-
-    # Verifica largura e altura na orientação normal.
-    _largura_manual_ok = pd.Series(
-        True, index=df_base_manuais_periodo.index
-    )
-
-    _altura_manual_ok = pd.Series(
-        True, index=df_base_manuais_periodo.index
-    )
-
-    if filtro_largura_manual is not None:
-        _largura_manual_ok = _larguras_manual.between(
-            filtro_largura_manual[0],
-            filtro_largura_manual[1],
-            inclusive="both"
-        )
-
-    if filtro_altura_manual is not None:
-        _altura_manual_ok = _alturas_manual.between(
-            filtro_altura_manual[0],
-            filtro_altura_manual[1],
-            inclusive="both"
-        )
-
-    if (
-        filtro_largura_manual is not None
-        and filtro_altura_manual is not None
-    ):
-        # Orientação normal.
-        _normal_manual = (
-            _largura_manual_ok & _altura_manual_ok
-        )
-
-        # Orientação girada em 90 graus.
-        _girada_manual = (
-            _alturas_manual.between(
-                filtro_largura_manual[0],
-                filtro_largura_manual[1],
-                inclusive="both"
-            )
-            &
-            _larguras_manual.between(
-                filtro_altura_manual[0],
-                filtro_altura_manual[1],
-                inclusive="both"
-            )
-        )
-
-        _mascara_manual_dimensoes = (
-            _normal_manual | _girada_manual
-        )
-
-    elif filtro_largura_manual is not None:
-        # Com apenas largura selecionada, procura em qualquer eixo.
-        _mascara_manual_dimensoes = (
-            _larguras_manual.between(
-                filtro_largura_manual[0],
-                filtro_largura_manual[1],
-                inclusive="both"
-            )
-            |
-            _alturas_manual.between(
-                filtro_largura_manual[0],
-                filtro_largura_manual[1],
-                inclusive="both"
-            )
-        )
-
-    else:
-        # Com apenas altura selecionada, procura em qualquer eixo.
-        _mascara_manual_dimensoes = (
-            _alturas_manual.between(
-                filtro_altura_manual[0],
-                filtro_altura_manual[1],
-                inclusive="both"
-            )
-            |
-            _larguras_manual.between(
-                filtro_altura_manual[0],
-                filtro_altura_manual[1],
-                inclusive="both"
-            )
-        )
-
-    df_extra_dimensoes = df_base_manuais_periodo[
-        _mascara_manual_dimensoes
-    ].copy()
-
-    if "_id_registro_origem" in df_extra_dimensoes.columns:
-        _ids_dimensoes_manuais = set(
-            df_extra_dimensoes["_id_registro_origem"].dropna().tolist()
-        )
-
-    # UNIÃO: acrescenta as peças às inclusões de pedidos,
-    # rotas e tipos de produção.
-    df_final = pd.concat(
-        [df_final, df_extra_dimensoes],
-        ignore_index=True,
-        sort=False
-    )
-
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
+# O identificador permanece igual mesmo quando a linha passa por filtros
+# diferentes ou quando alguma coluna é normalizada no dataframe principal.
 # Linhas distintas do mesmo Pedido são preservadas.
 if "_id_registro_origem" in df_final.columns:
     df_final = df_final.drop_duplicates(
         subset=["_id_registro_origem"],
         keep="first"
     ).copy()
-    df_final["_inclusao_manual_dimensoes"] = (
-        df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
+    df_final = df_final.drop(columns=["_id_registro_origem"])
+
+# Aplica os filtros de dimensão depois da união das bases globais e manuais.
+# Registros sem medida informada são preservados para não alterar o
+# comportamento das demais visualizações que já utilizavam esses registros.
+if filtro_largura_pecas is not None and "Largura" in df_final.columns:
+    _larguras_finais = pd.to_numeric(
+        df_final["Largura"], errors="coerce"
     )
+    df_final = df_final[
+        _larguras_finais.isna()
+        | _larguras_finais.between(
+            filtro_largura_pecas[0],
+            filtro_largura_pecas[1],
+            inclusive="both"
+        )
+    ].copy()
 
-# Filtros globais de dimensão: considera as duas orientações da peça.
-# Ex.: 60 x 1500 e 1500 x 60 representam a mesma peça para fins de filtragem.
-# Com os dois controles ativos, aceita a orientação original OU a invertida.
-# Com apenas um controle ativo, procura a medida selecionada em qualquer eixo.
-if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
-    _larguras_finais = (
-        pd.to_numeric(df_final["Largura"], errors="coerce")
-        if "Largura" in df_final.columns
-        else pd.Series(float("nan"), index=df_final.index)
+if filtro_altura_pecas is not None and "Altura" in df_final.columns:
+    _alturas_finais = pd.to_numeric(
+        df_final["Altura"], errors="coerce"
     )
-    _alturas_finais = (
-        pd.to_numeric(df_final["Altura"], errors="coerce")
-        if "Altura" in df_final.columns
-        else pd.Series(float("nan"), index=df_final.index)
-    )
-
-    _largura_no_intervalo = pd.Series(True, index=df_final.index)
-    _altura_no_intervalo = pd.Series(True, index=df_final.index)
-
-    if filtro_largura_pecas is not None:
-        _largura_no_intervalo = _larguras_finais.between(
-            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
+    df_final = df_final[
+        _alturas_finais.isna()
+        | _alturas_finais.between(
+            filtro_altura_pecas[0],
+            filtro_altura_pecas[1],
+            inclusive="both"
         )
-
-    if filtro_altura_pecas is not None:
-        _altura_no_intervalo = _alturas_finais.between(
-            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
-        )
-
-    if filtro_largura_pecas is not None and filtro_altura_pecas is not None:
-        # Orientação normal: Largura no filtro de largura e Altura no de altura.
-        _orientacao_normal = _largura_no_intervalo & _altura_no_intervalo
-
-        # Orientação girada 90°: Altura passa a ser a largura e vice-versa.
-        _orientacao_invertida = (
-            _alturas_finais.between(
-                filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
-            )
-            & _larguras_finais.between(
-                filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
-            )
-        )
-        _mascara_dimensoes = _orientacao_normal | _orientacao_invertida
-    elif filtro_largura_pecas is not None:
-        # Um único filtro pode corresponder a qualquer um dos dois lados da peça.
-        _mascara_dimensoes = _larguras_finais.between(
-            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
-        ) | _alturas_finais.between(
-            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
-        )
-    else:
-        _mascara_dimensoes = _alturas_finais.between(
-            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
-        ) | _larguras_finais.between(
-            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
-        )
-
-    df_final = df_final[_mascara_dimensoes].copy()
-
-# Remove identificadores e marcadores internos antes das demais ferramentas.
-df_final = df_final.drop(
-    columns=["_id_registro_origem", "_inclusao_manual_dimensoes"],
-    errors="ignore"
-)
+    ].copy()
 
 df_final = df_final.reset_index(drop=True)
 
@@ -6071,28 +5841,6 @@ resumo_filtros_exportacao = pd.DataFrame(
     columns=["Filtro", "Valor selecionado"]
 )
 
-# Cópia exclusiva dos relatórios: oculta os parâmetros técnicos de dimensões.
-# A regra considera qualquer modelo/tipo de chapa (ex.: Acd08, Esi04), sem
-# alterar os filtros usados nos cálculos da programação.
-_filtros_ocultar_nos_relatorios = {
-    "filtro largura manual",
-    "filtro altura manual",
-    "filtro largura pecas",
-    "filtro altura pecas",
-}
-
-def _ocultar_filtro_dimensao_no_relatorio(nome_filtro):
-    nome = str(nome_filtro).strip().casefold()
-    return (
-        nome in _filtros_ocultar_nos_relatorios
-        or nome.startswith("largura chapa ")
-        or nome.startswith("altura chapa ")
-    )
-
-resumo_filtros_relatorios = resumo_filtros_exportacao.loc[
-    ~resumo_filtros_exportacao["Filtro"].apply(_ocultar_filtro_dimensao_no_relatorio)
-].copy()
-
 # Mantém o início do período das rotas manuais antes do fim no resumo.
 _pos_inicio_rotas = resumo_filtros_exportacao.index[
     resumo_filtros_exportacao["Filtro"].eq("Periodo Rotas Manuais Inicio")
@@ -6109,11 +5857,13 @@ if _pos_inicio_rotas and _pos_fim_rotas and _pos_inicio_rotas[0] > _pos_fim_rota
 st.markdown("---")
 st.subheader("🧾 Resumo dos filtros aplicados na exportação")
 st.caption("O resumo abaixo identifica os filtros usados na base exportada, incluindo PCs e rotas.")
-if resumo_filtros_relatorios.empty:
+if resumo_filtros_exportacao.empty:
     st.info("Nenhum filtro específico selecionado. A exportação considera os dados exibidos na tela.")
 else:
-    # Renderiza a mesma versão sem parâmetros técnicos que será incluída nos relatórios.
-    _resumo_html_app = resumo_filtros_relatorios.copy()
+    # Renderiza o resumo como HTML no próprio aplicativo para permitir quebra
+    # automática de linhas em listas longas de PCs e rotas (st.dataframe não
+    # quebra o texto de forma consistente em todas as versões do Streamlit).
+    _resumo_html_app = resumo_filtros_exportacao.copy()
     _resumo_html_app = _resumo_html_app.fillna("")
     _linhas_html_app = []
     for _, _linha_resumo_app in _resumo_html_app.iterrows():
@@ -6170,7 +5920,7 @@ def _montar_excel_todas_tabelas():
         ("PC X Produto", "tabela_pc_produto_exibicao"),
         ("Tipo Producao X Produto", "tabela_tipo_produto"),
         ("Detalhamento", "df_detalhe"),
-        ("Resumo dos Filtros", "resumo_filtros_relatorios"),
+        ("Resumo dos Filtros", "resumo_filtros_exportacao"),
     ]
 
     for nome_aba, nome_variavel in candidatos_tabelas:
@@ -6309,9 +6059,9 @@ def _montar_relatorio_html():
     # no HTML. As tabelas principais já representam as visualizações finais.
 
     resumo_html = (
-        resumo_filtros_relatorios.to_html(index=False, escape=True, border=0, classes="data-table summary-table")
-        if isinstance(globals().get("resumo_filtros_relatorios"), pd.DataFrame)
-        and not resumo_filtros_relatorios.empty
+        resumo_filtros_exportacao.to_html(index=False, escape=True, border=0, classes="data-table summary-table")
+        if isinstance(globals().get("resumo_filtros_exportacao"), pd.DataFrame)
+        and not resumo_filtros_exportacao.empty
         else '<p class="muted">Nenhum filtro específico foi identificado.</p>'
     )
 
@@ -6341,17 +6091,17 @@ def _montar_relatorio_html():
 <style>
 :root {{ --navy:#12345a; --blue:#1e5b91; --light:#eef4fa; --border:#d7e0ea; --text:#253449; }}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; background:#f3f6fa; color:var(--text); font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.5; }}
-header {{ background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:34px 5%; }}
-header h1 {{ margin:0 0 10px; font-size:32px; }} header p {{ margin:0; opacity:.9; font-size:16px; }}
-main {{ max-width:1600px; margin:26px auto; padding:0 24px 44px; }}
-.card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:24px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
-h2 {{ color:var(--navy); margin:0 0 18px; font-size:24px; }}
+body {{ margin:0; background:#f3f6fa; color:var(--text); font-family:Arial,Helvetica,sans-serif; }}
+header {{ background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:30px 5%; }}
+header h1 {{ margin:0 0 8px; font-size:28px; }} header p {{ margin:0; opacity:.9; }}
+main {{ max-width:1500px; margin:24px auto; padding:0 22px 40px; }}
+.card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:22px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
+h2 {{ color:var(--navy); margin:0 0 16px; font-size:20px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
 /* Tabelas de dados mantêm largura suficiente para os cabeçalhos e podem ser roladas horizontalmente. */
-table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:16px; line-height:1.45; table-layout:auto; white-space:nowrap; }}
+table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:13px; table-layout:auto; white-space:nowrap; }}
 table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:nowrap !important; min-width:92px; }}
-table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:12px 15px; white-space:nowrap !important; overflow-wrap:normal !important; word-wrap:normal; word-break:normal; vertical-align:middle; }}
+table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:10px 13px; white-space:nowrap !important; overflow-wrap:normal !important; word-wrap:normal; word-break:normal; vertical-align:middle; }}
 table.data-table td {{ text-align:right; }} table.data-table td:first-child {{ text-align:left; min-width:110px; }} table.data-table td:nth-child(2) {{ text-align:left; }}
 /* O resumo dos filtros deve quebrar textos longos em vez de criar uma tabela muito larga. */
 table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; }}
@@ -6361,29 +6111,8 @@ table.summary-table th:nth-child(2),table.summary-table td:nth-child(2) {{ width
 table.data-table tbody tr:nth-child(even) {{ background:#fafbfd; }}
 .muted {{ color:#64748b; }} .actions {{ display:flex; justify-content:flex-end; margin-bottom:16px; }}
 button {{ border:0; border-radius:8px; background:var(--navy); color:white; padding:11px 16px; cursor:pointer; font-weight:bold; }}
-footer {{ text-align:center; color:#64748b; font-size:14px; padding:20px; }}
-@page {{ size:A4 landscape; margin:8mm; }}
-@media print {{
-  html, body {{ width:100%; margin:0; padding:0; background:white; font-size:10pt; }}
-  header {{ padding:12px 16px; print-color-adjust:exact; -webkit-print-color-adjust:exact; break-after:avoid; }}
-  header h1 {{ font-size:18pt; }}
-  header p {{ font-size:10pt; }}
-  main {{ width:100%; max-width:none; margin:0; padding:8px 0; }}
-  .card,.table-section {{ width:100%; margin:0 0 10px; padding:10px; border:1px solid #cbd5e1; border-radius:0; box-shadow:none; break-inside:auto; }}
-  h2 {{ margin:0 0 8px; font-size:13pt; break-after:avoid; }}
-  .actions {{ display:none !important; }}
-  .table-wrap {{ width:100%; max-width:100%; overflow:visible !important; border:0; }}
-  table.data-table {{ display:table; width:100% !important; min-width:0 !important; max-width:100% !important; table-layout:fixed !important; border-collapse:collapse; font-size:8pt; line-height:1.2; white-space:normal !important; }}
-  table.data-table thead {{ display:table-header-group; }}
-  table.data-table tfoot {{ display:table-footer-group; }}
-  table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
-  table.data-table th, table.data-table td {{ padding:3px 4px !important; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal !important; }}
-  table.data-table th {{ min-width:0 !important; }}
-  table.data-table td:first-child {{ min-width:0 !important; }}
-  table.summary-table {{ width:100% !important; table-layout:fixed !important; font-size:9pt; }}
-  table.summary-table th, table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; }}
-  footer {{ padding:8px 0 0; font-size:8pt; }}
-}}
+footer {{ text-align:center; color:#64748b; font-size:12px; padding:18px; }}
+@media print {{ body {{ background:white; }} header {{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }} main {{ max-width:none; margin:0; padding:10px; }} .card,.table-section {{ box-shadow:none; break-inside:auto; }} .actions {{ display:none; }} .table-wrap {{ overflow:visible; border:0; }} table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:8px; white-space:normal; table-layout:auto; }} table.data-table th,table.data-table td {{ padding:4px; white-space:normal !important; overflow-wrap:anywhere !important; }} }}
 </style>
 </head>
 <body>
