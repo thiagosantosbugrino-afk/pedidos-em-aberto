@@ -1190,7 +1190,7 @@ if "Largura" in df_base.columns:
                 value=(_largura_min, _largura_max),
                 step=1.0,
                 key="filtro_largura_pecas",
-                help="Exibe somente peças dentro do intervalo de largura selecionado."
+                help="Considera a medida selecionada em qualquer orientação da peça (inclusive girada 90°)."
             )
         else:
             filtro_largura_pecas = (_largura_min, _largura_max)
@@ -1218,7 +1218,7 @@ if "Altura" in df_base.columns:
                 value=(_altura_min, _altura_max),
                 step=1.0,
                 key="filtro_altura_pecas",
-                help="Exibe somente peças dentro do intervalo de altura selecionado."
+                help="Considera a medida selecionada em qualquer orientação da peça (inclusive girada 90°)."
             )
         else:
             filtro_altura_pecas = (_altura_min, _altura_max)
@@ -1993,8 +1993,10 @@ if "_id_registro_origem" in df_final.columns:
         df_final["_id_registro_origem"].isin(_ids_dimensoes_manuais)
     )
 
-# Filtros globais de dimensão: a peça precisa respeitar TODOS os intervalos
-# selecionados (LARGURA E ALTURA). Nenhuma inclusão manual pode ignorar esta regra.
+# Filtros globais de dimensão: considera as duas orientações da peça.
+# Ex.: 60 x 1500 e 1500 x 60 representam a mesma peça para fins de filtragem.
+# Com os dois controles ativos, aceita a orientação original OU a invertida.
+# Com apenas um controle ativo, procura a medida selecionada em qualquer eixo.
 if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
     _larguras_finais = (
         pd.to_numeric(df_final["Largura"], errors="coerce")
@@ -2007,28 +2009,46 @@ if filtro_largura_pecas is not None or filtro_altura_pecas is not None:
         else pd.Series(float("nan"), index=df_final.index)
     )
 
-    _largura_dentro_filtro = pd.Series(False, index=df_final.index)
-    _altura_dentro_filtro = pd.Series(False, index=df_final.index)
+    _largura_no_intervalo = pd.Series(True, index=df_final.index)
+    _altura_no_intervalo = pd.Series(True, index=df_final.index)
 
     if filtro_largura_pecas is not None:
-        _largura_dentro_filtro = _larguras_finais.between(
-            filtro_largura_pecas[0], filtro_largura_pecas[1],
-            inclusive="both"
+        _largura_no_intervalo = _larguras_finais.between(
+            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
         )
 
     if filtro_altura_pecas is not None:
-        _altura_dentro_filtro = _alturas_finais.between(
-            filtro_altura_pecas[0], filtro_altura_pecas[1],
-            inclusive="both"
+        _altura_no_intervalo = _alturas_finais.between(
+            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
         )
 
-    # Se os dois filtros estiverem ativos, largura E altura devem estar dentro
-    # dos respectivos intervalos. Se apenas um estiver disponível, aplica-se ele.
-    _mascara_dimensoes = pd.Series(True, index=df_final.index)
-    if filtro_largura_pecas is not None:
-        _mascara_dimensoes &= _largura_dentro_filtro
-    if filtro_altura_pecas is not None:
-        _mascara_dimensoes &= _altura_dentro_filtro
+    if filtro_largura_pecas is not None and filtro_altura_pecas is not None:
+        # Orientação normal: Largura no filtro de largura e Altura no de altura.
+        _orientacao_normal = _largura_no_intervalo & _altura_no_intervalo
+
+        # Orientação girada 90°: Altura passa a ser a largura e vice-versa.
+        _orientacao_invertida = (
+            _alturas_finais.between(
+                filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
+            )
+            & _larguras_finais.between(
+                filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
+            )
+        )
+        _mascara_dimensoes = _orientacao_normal | _orientacao_invertida
+    elif filtro_largura_pecas is not None:
+        # Um único filtro pode corresponder a qualquer um dos dois lados da peça.
+        _mascara_dimensoes = _larguras_finais.between(
+            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
+        ) | _alturas_finais.between(
+            filtro_largura_pecas[0], filtro_largura_pecas[1], inclusive="both"
+        )
+    else:
+        _mascara_dimensoes = _alturas_finais.between(
+            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
+        ) | _larguras_finais.between(
+            filtro_altura_pecas[0], filtro_altura_pecas[1], inclusive="both"
+        )
 
     df_final = df_final[_mascara_dimensoes].copy()
 
