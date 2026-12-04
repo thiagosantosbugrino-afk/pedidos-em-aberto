@@ -1188,6 +1188,7 @@ if not _dimensoes_disponiveis.empty:
             max_value=_dimensao_max,
             value=(_dimensao_min, _dimensao_max),
             step=1.0,
+            format="%d",
             key="filtro_dimensoes_pecas",
             help="Inclui a peça quando a largura OU a altura estiver dentro do intervalo selecionado."
         )
@@ -1195,25 +1196,6 @@ if not _dimensoes_disponiveis.empty:
         filtro_dimensoes_pecas = (_dimensao_min, _dimensao_max)
         st.sidebar.caption(f"Dimensão disponível: {_dimensao_min:g} mm")
 
-    # Esta opção é uma inclusão adicional: acrescenta peças à seleção já
-    # formada pelos filtros principais e pelas demais inclusões manuais.
-    st.sidebar.subheader("📐 Dimensões das peças manuais")
-    incluir_dimensoes_manuais = st.sidebar.checkbox(
-        "Incluir peças manualmente por dimensões",
-        value=False,
-        key="incluir_dimensoes_pecas_manuais",
-        help="Acrescenta peças quando a largura OU a altura estiver no intervalo informado. Não substitui os filtros principais."
-    )
-    if incluir_dimensoes_manuais:
-        filtro_dimensoes_pecas_manuais = st.sidebar.slider(
-            "Intervalo de dimensões manuais (mm)",
-            min_value=_dimensao_min,
-            max_value=_dimensao_max,
-            value=(_dimensao_min, _dimensao_max),
-            step=1.0,
-            key="filtro_dimensoes_pecas_manuais",
-            help="Acrescenta à visualização peças que tenham pelo menos um dos lados dentro deste intervalo."
-        )
 
 # ===================================
 # PROGRAMAÇÃO DE CARGA - FILTRO POR DIA
@@ -1777,6 +1759,33 @@ tipos_producao_manuais = st.sidebar.multiselect(
         
     )
 )
+
+# ===================================
+# DIMENSÕES DAS PEÇAS MANUAIS - INCLUSÃO ADICIONAL
+# ===================================
+# Este filtro fica logo abaixo de "Tipo de produção manual" e acrescenta
+# peças à seleção existente, sem atuar como filtro independente.
+if not _dimensoes_disponiveis.empty:
+    st.sidebar.subheader("📐 Dimensões das peças manuais")
+    incluir_dimensoes_manuais = st.sidebar.checkbox(
+        "Incluir peças manualmente por dimensões",
+        value=False,
+        key="incluir_dimensoes_pecas_manuais",
+        help="Acrescenta peças quando a largura OU a altura estiver no intervalo informado. Não substitui os filtros principais."
+    )
+    if incluir_dimensoes_manuais and _dimensao_min < _dimensao_max:
+        filtro_dimensoes_pecas_manuais = st.sidebar.slider(
+            "Intervalo de dimensões manuais (mm)",
+            min_value=_dimensao_min,
+            max_value=_dimensao_max,
+            value=(_dimensao_min, _dimensao_max),
+            step=1.0,
+            format="%d",
+            key="filtro_dimensoes_pecas_manuais",
+            help="Acrescenta à visualização peças que tenham pelo menos um dos lados dentro deste intervalo."
+        )
+    elif incluir_dimensoes_manuais:
+        filtro_dimensoes_pecas_manuais = (_dimensao_min, _dimensao_max)
 
 # ===================================
 # APLICAÇÃO DOS FILTROS MANUAIS
