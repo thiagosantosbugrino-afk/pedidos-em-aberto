@@ -5966,20 +5966,26 @@ resumo_filtros_exportacao = pd.DataFrame(
     columns=["Filtro", "Valor selecionado"]
 )
 
-# Cópia exclusiva dos relatórios: oculta somente os seis parâmetros técnicos
-# de dimensões solicitados, sem alterar o resumo exibido no aplicativo.
+# Cópia exclusiva dos relatórios: oculta os parâmetros técnicos de dimensões.
+# A regra considera qualquer modelo/tipo de chapa (ex.: Acd08, Esi04), sem
+# alterar os filtros usados nos cálculos da programação.
 _filtros_ocultar_nos_relatorios = {
-    "altura chapa esi04",
-    "largura chapa esi04",
     "filtro largura manual",
     "filtro altura manual",
     "filtro largura pecas",
     "filtro altura pecas",
 }
-resumo_filtros_relatorios = resumo_filtros_exportacao.loc[
-    ~resumo_filtros_exportacao["Filtro"].astype(str).str.strip().str.casefold().isin(
-        _filtros_ocultar_nos_relatorios
+
+def _ocultar_filtro_dimensao_no_relatorio(nome_filtro):
+    nome = str(nome_filtro).strip().casefold()
+    return (
+        nome in _filtros_ocultar_nos_relatorios
+        or nome.startswith("largura chapa ")
+        or nome.startswith("altura chapa ")
     )
+
+resumo_filtros_relatorios = resumo_filtros_exportacao.loc[
+    ~resumo_filtros_exportacao["Filtro"].apply(_ocultar_filtro_dimensao_no_relatorio)
 ].copy()
 
 # Mantém o início do período das rotas manuais antes do fim no resumo.
@@ -5998,13 +6004,11 @@ if _pos_inicio_rotas and _pos_fim_rotas and _pos_inicio_rotas[0] > _pos_fim_rota
 st.markdown("---")
 st.subheader("🧾 Resumo dos filtros aplicados na exportação")
 st.caption("O resumo abaixo identifica os filtros usados na base exportada, incluindo PCs e rotas.")
-if resumo_filtros_exportacao.empty:
+if resumo_filtros_relatorios.empty:
     st.info("Nenhum filtro específico selecionado. A exportação considera os dados exibidos na tela.")
 else:
-    # Renderiza o resumo como HTML no próprio aplicativo para permitir quebra
-    # automática de linhas em listas longas de PCs e rotas (st.dataframe não
-    # quebra o texto de forma consistente em todas as versões do Streamlit).
-    _resumo_html_app = resumo_filtros_exportacao.copy()
+    # Renderiza a mesma versão sem parâmetros técnicos que será incluída nos relatórios.
+    _resumo_html_app = resumo_filtros_relatorios.copy()
     _resumo_html_app = _resumo_html_app.fillna("")
     _linhas_html_app = []
     for _, _linha_resumo_app in _resumo_html_app.iterrows():
