@@ -2684,22 +2684,24 @@ if mostrar_mp:
 
 
         # ================================================
-        # ANALISADOR INDEPENDENTE DE MEDIDAS DE CHAPAS
+        # ANALISADOR INDEPENDENTE E OPCIONAL DE MEDIDAS
         # ================================================
-        with st.expander("🔎 Analisar outras medidas de chapas"):
-            st.write(
-                "Compara a chapa atualmente configurada com as medidas "
-                "encontradas em equivalencias.py. Esta análise é separada "
-                "da otimização principal e não altera nenhum cadastro."
+        with st.expander("🔎 Sugerir melhor medida de chapa"):
+            st.caption(
+                "Análise rápida e separada da otimização principal. "
+                "Exibe medida, quantidade de chapas e desperdício."
+            )
+
+            chave_analise_atual = chave_otimizacao
+            cache_analise = st.session_state.get(
+                "_resultado_analise_medidas_chapas"
             )
 
             if st.button(
                 "Analisar medidas disponíveis",
                 key="btn_analisar_medidas_chapas"
             ):
-                with st.spinner(
-                    "Testando as medidas cadastradas. Isso pode levar alguns minutos..."
-                ):
+                with st.spinner("Comparando as medidas cadastradas..."):
                     resultado_analise = analisar_medidas_alternativas(
                         lista_otimizacao,
                         configuracao_chapas,
@@ -2708,33 +2710,41 @@ if mostrar_mp:
                     )
                     st.session_state[
                         "_resultado_analise_medidas_chapas"
-                    ] = resultado_analise
+                    ] = {
+                        "chave": chave_analise_atual,
+                        "resultado": resultado_analise,
+                    }
+                cache_analise = st.session_state.get(
+                    "_resultado_analise_medidas_chapas"
+                )
 
-            resultado_analise = st.session_state.get(
-                "_resultado_analise_medidas_chapas"
-            )
-
-            if resultado_analise:
-                df_analise = pd.DataFrame(resultado_analise)
-                if not df_analise.empty:
+            if (
+                isinstance(cache_analise, dict)
+                and cache_analise.get("chave") == chave_analise_atual
+            ):
+                resultado_analise = cache_analise.get("resultado", [])
+                if resultado_analise:
+                    df_analise = pd.DataFrame(resultado_analise)
                     st.dataframe(
-                        df_analise,
+                        df_analise[
+                            [
+                                "Material",
+                                "Medida da chapa (mm)",
+                                "Quantidade de chapas",
+                                "Desperdício (m²)",
+                                "Desperdício (%)",
+                            ]
+                        ],
                         use_container_width=True,
                         hide_index=True
                     )
                     st.caption(
-                        "Somente alternativas que encaixaram 100% das peças "
-                        "são consideradas válidas. Os resultados são estimativas "
-                        "de encaixe, sem alteração da chapa configurada."
+                        "Somente medidas que acomodaram 100% das peças são exibidas. "
+                        "A análise não altera a chapa configurada."
                     )
                 else:
-                    st.info(
-                        "Não foram encontradas alternativas com encaixe completo "
-                        "para os materiais selecionados."
-                    )
+                    st.info("Não foram encontradas medidas com encaixe completo.")
 
-        
-        # =================================
         # AGRUPA PEÇAS POR MATERIAL
         # =================================
 
