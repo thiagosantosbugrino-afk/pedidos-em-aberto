@@ -25,6 +25,8 @@ from otimizador import (
     resumo_otimizacao
 )
 
+from analisador_chapas import analisar_medidas_alternativas
+
 # ===================================
 # LEITURA DE PLANILHAS COM CACHE
 # ===================================
@@ -2679,6 +2681,57 @@ if mostrar_mp:
                 use_container_width=True,
                 hide_index=True
             )
+
+
+        # ================================================
+        # ANALISADOR INDEPENDENTE DE MEDIDAS DE CHAPAS
+        # ================================================
+        with st.expander("🔎 Analisar outras medidas de chapas"):
+            st.write(
+                "Compara a chapa atualmente configurada com as medidas "
+                "encontradas em equivalencias.py. Esta análise é separada "
+                "da otimização principal e não altera nenhum cadastro."
+            )
+
+            if st.button(
+                "Analisar medidas disponíveis",
+                key="btn_analisar_medidas_chapas"
+            ):
+                with st.spinner(
+                    "Testando as medidas cadastradas. Isso pode levar alguns minutos..."
+                ):
+                    resultado_analise = analisar_medidas_alternativas(
+                        lista_otimizacao,
+                        configuracao_chapas,
+                        EQUIVALENCIAS,
+                        obter_chapa_material
+                    )
+                    st.session_state[
+                        "_resultado_analise_medidas_chapas"
+                    ] = resultado_analise
+
+            resultado_analise = st.session_state.get(
+                "_resultado_analise_medidas_chapas"
+            )
+
+            if resultado_analise:
+                df_analise = pd.DataFrame(resultado_analise)
+                if not df_analise.empty:
+                    st.dataframe(
+                        df_analise,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+                    st.caption(
+                        "Somente alternativas que encaixaram 100% das peças "
+                        "são consideradas válidas. Os resultados são estimativas "
+                        "de encaixe, sem alteração da chapa configurada."
+                    )
+                else:
+                    st.info(
+                        "Não foram encontradas alternativas com encaixe completo "
+                        "para os materiais selecionados."
+                    )
 
         
         # =================================
