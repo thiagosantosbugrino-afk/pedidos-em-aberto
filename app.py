@@ -5962,12 +5962,12 @@ else:
         ".resumo-filtros-table{width:100%;border-collapse:collapse;table-layout:fixed;"
         "font-size:14px;color:#253449;}"
         ".resumo-filtros-table th,.resumo-filtros-table td{border:1px solid #d7e0ea;"
-        "padding:9px 11px;text-align:left;vertical-align:top;white-space:normal!important;"
+        "padding:9px 11px;text-align:center!important;vertical-align:middle;white-space:normal!important;"
         "overflow-wrap:anywhere!important;word-break:break-word!important;word-wrap:break-word;}"
         ".resumo-filtros-table th{background:#eef4fa;color:#12345a;font-weight:700;}"
         ".resumo-filtros-table td{font-weight:400!important;}"
         ".resumo-filtros-table th:first-child,.resumo-filtro-label{width:34%;}"
-        ".resumo-filtro-valor{width:66%;}"
+        ".resumo-filtro-valor{width:66%;text-align:center!important;}"
         ".resumo-filtros-table tbody tr:nth-child(even){background:#fafbfd;}"
         "</style><div class='resumo-filtros-wrap'><table class='resumo-filtros-table'>"
         "<thead><tr><th>Filtro</th><th>Valor selecionado</th></tr></thead><tbody>"
@@ -6302,15 +6302,15 @@ main {{ max-width:1700px; margin:24px auto; padding:0 22px 40px; }}
 .card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
 h2 {{ color:var(--navy); margin:0 0 16px; font-size:22px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
-/* Tabelas mais legíveis; quando forem largas, podem ser roladas sem cortar colunas. */
-table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:15px; table-layout:auto; white-space:normal; }}
-table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:normal !important; min-width:100px; }}
-table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:12px 14px; white-space:normal !important; overflow-wrap:anywhere !important; word-wrap:break-word; word-break:normal; vertical-align:middle; }}
-table.data-table td {{ text-align:right; }} table.data-table td:first-child {{ text-align:left; min-width:120px; }} table.data-table td:nth-child(2) {{ text-align:left; }}
-/* Tabelas com muitas datas se ajustam à largura disponível, sem esconder as últimas colunas. */
-table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; font-size:11px; }}
-table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:7px 5px; white-space:normal !important; overflow-wrap:anywhere !important; word-break:break-word; }}
-table.data-table.wide-table td:first-child {{ min-width:0; width:90px; }}
+/* Conteúdo centralizado e colunas dimensionadas automaticamente pelo conteúdo. */
+table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:15px; table-layout:auto; }}
+table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:nowrap; }}
+table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:10px 12px; text-align:center !important; vertical-align:middle; white-space:nowrap; width:auto; }}
+table.data-table td:first-child {{ white-space:normal; max-width:260px; overflow-wrap:anywhere; }}
+/* Tabelas com muitas datas mantêm a largura natural das colunas e rolagem horizontal. */
+table.data-table.wide-table {{ width:max-content; min-width:100%; max-width:none; table-layout:auto; font-size:12px; }}
+table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:8px 7px; text-align:center !important; white-space:nowrap; }}
+table.data-table.wide-table td:first-child {{ max-width:220px; white-space:normal; overflow-wrap:anywhere; }}
 /* O resumo dos filtros quebra textos longos sem ampliar excessivamente a página. */
 table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; font-size:16px; }}
 table.summary-table th,table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
@@ -6330,11 +6330,10 @@ footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
   h2 {{ font-size:16px; margin-bottom:8px; }}
   .actions {{ display:none; }}
   .table-wrap {{ overflow:visible; width:100%; border:0; }}
-  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; white-space:normal; table-layout:auto; }}
-  table.data-table th,table.data-table td {{ padding:5px 6px; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
-  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; font-size:8.5px; }}
-  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 2px; overflow-wrap:anywhere !important; word-break:break-word; }}
-  table.data-table.wide-table td:first-child {{ width:75px; }}
+  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; table-layout:auto; }}
+  table.data-table th,table.data-table td {{ padding:5px 4px; text-align:center !important; white-space:normal; overflow-wrap:anywhere; word-break:normal; }}
+  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:auto; font-size:8.5px; }}
+  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 2px; text-align:center !important; white-space:normal; overflow-wrap:anywhere; word-break:normal; }}
   table.summary-table {{ font-size:11px; }}
   table.data-table thead {{ display:table-header-group; }}
   table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
