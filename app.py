@@ -6275,7 +6275,7 @@ def _montar_relatorio_html():
             index=(titulo in ("Rota X Produto", "Tabela por Produto")),
             escape=True,
             border=0,
-            classes="data-table",
+            classes=("data-table wide-table" if dataframe.shape[1] >= 10 else "data-table"),
             na_rep="",
             float_format=lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         )
@@ -6307,6 +6307,10 @@ table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%;
 table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:normal !important; min-width:100px; }}
 table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:12px 14px; white-space:normal !important; overflow-wrap:anywhere !important; word-wrap:break-word; word-break:normal; vertical-align:middle; }}
 table.data-table td {{ text-align:right; }} table.data-table td:first-child {{ text-align:left; min-width:120px; }} table.data-table td:nth-child(2) {{ text-align:left; }}
+/* Tabelas com muitas datas se ajustam à largura disponível, sem esconder as últimas colunas. */
+table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; font-size:11px; }}
+table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:7px 5px; white-space:normal !important; overflow-wrap:anywhere !important; word-break:break-word; }}
+table.data-table.wide-table td:first-child {{ min-width:0; width:90px; }}
 /* O resumo dos filtros quebra textos longos sem ampliar excessivamente a página. */
 table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; font-size:16px; }}
 table.summary-table th,table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
@@ -6328,6 +6332,9 @@ footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
   .table-wrap {{ overflow:visible; width:100%; border:0; }}
   table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; white-space:normal; table-layout:auto; }}
   table.data-table th,table.data-table td {{ padding:5px 6px; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
+  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; font-size:8.5px; }}
+  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 2px; overflow-wrap:anywhere !important; word-break:break-word; }}
+  table.data-table.wide-table td:first-child {{ width:75px; }}
   table.summary-table {{ font-size:11px; }}
   table.data-table thead {{ display:table-header-group; }}
   table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
