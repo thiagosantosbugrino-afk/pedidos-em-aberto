@@ -6420,15 +6420,15 @@ h2 {{ color:var(--navy); margin:0 0 16px; font-size:22px; }}
 .table-continuation {{ color:var(--blue); margin:16px 0 8px; font-size:16px; }}
 .table-block-label {{ color:#64748b; margin:0 0 6px; font-size:13px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
-/* Conteúdo centralizado e colunas dimensionadas automaticamente pelo conteúdo. */
-table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:15px; table-layout:auto; }}
+/* Cada coluna fica justa ao maior conteúdo daquela coluna, sem esticar para preencher o contêiner. */
+table.data-table {{ border-collapse:collapse; width:max-content; min-width:0; max-width:none; font-size:15px; table-layout:auto; }}
 table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:nowrap; }}
-table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:10px 12px; text-align:center !important; vertical-align:middle; white-space:nowrap; width:auto; }}
-table.data-table td:first-child {{ white-space:normal; max-width:260px; overflow-wrap:anywhere; }}
-/* Tabelas com muitas datas mantêm a largura natural das colunas e rolagem horizontal. */
-table.data-table.wide-table {{ width:max-content; min-width:100%; max-width:none; table-layout:auto; font-size:12px; }}
-table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:8px 7px; text-align:center !important; white-space:nowrap; }}
-table.data-table.wide-table td:first-child {{ max-width:220px; white-space:normal; overflow-wrap:anywhere; }}
+table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:8px 10px; text-align:center !important; vertical-align:middle; white-space:nowrap; width:auto; min-width:0; }}
+table.data-table td:first-child {{ white-space:nowrap; max-width:none; overflow-wrap:normal; }}
+/* Tabelas com muitas datas também preservam a largura natural de cada coluna. */
+table.data-table.wide-table {{ width:max-content; min-width:0; max-width:none; table-layout:auto; font-size:12px; }}
+table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:7px 6px; text-align:center !important; white-space:nowrap; }}
+table.data-table.wide-table td:first-child {{ max-width:none; white-space:nowrap; overflow-wrap:normal; }}
 /* O resumo dos filtros quebra textos longos sem ampliar excessivamente a página. */
 table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; font-size:16px; }}
 table.summary-table th,table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
@@ -6450,10 +6450,11 @@ footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
   .table-block-label {{ font-size:10px; margin-bottom:4px; }}
   .actions {{ display:none; }}
   .table-wrap {{ overflow:visible; width:100%; border:0; }}
-  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; table-layout:auto; }}
-  table.data-table th,table.data-table td {{ padding:5px 4px; text-align:center !important; white-space:normal; overflow-wrap:anywhere; word-break:normal; }}
-  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:auto; font-size:8.5px; }}
-  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 2px; text-align:center !important; white-space:normal; overflow-wrap:anywhere; word-break:normal; }}
+  /* Na impressão também não estica colunas: usa a largura natural do conteúdo. */
+  table.data-table {{ width:max-content; min-width:0; max-width:none; font-size:10.5px; table-layout:auto; }}
+  table.data-table th,table.data-table td {{ padding:5px 6px; text-align:center !important; white-space:nowrap; }}
+  table.data-table.wide-table {{ width:max-content; min-width:0; max-width:none; table-layout:auto; font-size:8.5px; }}
+  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 4px; text-align:center !important; white-space:nowrap; }}
   table.summary-table {{ font-size:11px; }}
   table.data-table thead {{ display:table-header-group; }}
   table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
