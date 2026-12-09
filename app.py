@@ -845,7 +845,7 @@ try:
 
     data_update = (
         data_update
-        - timedelta(hours=3)
+- timedelta(hours=3)
     )
 
     data_formatada = (
@@ -6239,7 +6239,7 @@ def _montar_relatorio_impressao_pecas():
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relatório de peças filtradas</title><style>
 @page {{ size: landscape; margin: 10mm; }}
-* {{ box-sizing:border-box; }}
+- {{ box-sizing:border-box; }}
 body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; font-size:15px; }}
 h1 {{ color:#12345a; margin-bottom:6px; font-size:26px; }}
 .meta {{ color:#64748b; margin-bottom:18px; font-size:14px; }}
@@ -6359,12 +6359,12 @@ def _montar_relatorio_html():
         formato_valor = lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
         # A tabela por produto pode conter muitas datas. Nesse caso, divide as
-        # datas em blocos consecutivos, repetindo a coluna de identificação em
-        # cada bloco. Assim, nenhuma data é descartada e os blocos seguem abaixo.
-        if titulo == "Tabela por Produto" and dataframe.shape[1] > 8:
+        # datas em blocos consecutivos apenas quando ultrapassarem o espaço
+        # horizontal disponível, repetindo a coluna de identificação em cada bloco.
+        tamanho_bloco = 16
+        if titulo == "Tabela por Produto" and dataframe.shape[1] > tamanho_bloco:
             blocos_html = []
             total_colunas = dataframe.shape[1]
-            tamanho_bloco = 8
             for inicio in range(0, total_colunas, tamanho_bloco):
                 fim = min(inicio + tamanho_bloco, total_colunas)
                 bloco = dataframe.iloc[:, inicio:fim]
@@ -6410,7 +6410,7 @@ def _montar_relatorio_html():
 <title>Pedidos em Aberto | Relatório Gerencial</title>
 <style>
 :root {{ --navy:#12345a; --blue:#1e5b91; --light:#eef4fa; --border:#d7e0ea; --text:#253449; }}
-* {{ box-sizing:border-box; }}
+- {{ box-sizing:border-box; }}
 body {{ margin:0; background:#f3f6fa; color:var(--text); font-family:Arial,Helvetica,sans-serif; }}
 header {{ background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:30px 5%; }}
 header h1 {{ margin:0 0 8px; font-size:30px; }} header p {{ margin:0; opacity:.9; font-size:16px; }}
@@ -6483,3 +6483,4 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
+
