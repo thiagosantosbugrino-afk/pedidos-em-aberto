@@ -1924,6 +1924,75 @@ if (
         [df_final, df_extra_dimensoes], ignore_index=True, sort=False
     )
 
+# ===================================
+# EXCLUSÕES MANUAIS (PRIORIDADE SOBRE TODOS OS FILTROS)
+# ===================================
+# As exclusões são aplicadas depois de todas as inclusões globais e manuais.
+# Portanto, um pedido ou uma rota excluídos não retornam à visualização
+# mesmo que estejam selecionados em outro filtro.
+
+st.sidebar.markdown("---")
+st.sidebar.subheader("🚫 Exclusões manuais")
+st.sidebar.caption(
+    "Retire pedidos ou rotas do resultado final. A exclusão prevalece "
+    "sobre qualquer filtro ou inclusão manual."
+)
+
+lista_pedidos_excluir = (
+    sorted(
+        df_base["Pedido"]
+        .dropna()
+        .astype(str)
+        .loc[lambda serie: serie.str.strip().ne("")]
+        .unique()
+    )
+    if "Pedido" in df_base.columns
+    else []
+)
+pedidos_excluidos = st.sidebar.multiselect(
+    "Pedidos a retirar",
+    options=lista_pedidos_excluir,
+    default=[
+        str(pedido) for pedido in st.session_state.get("pedidos_excluidos", [])
+        if str(pedido) in lista_pedidos_excluir
+    ],
+    key="pedidos_excluidos",
+    help="Remove esses pedidos mesmo que tenham sido selecionados em filtros globais ou manuais.",
+)
+
+lista_rotas_excluir = (
+    sorted(
+        df_base["Rota"]
+        .dropna()
+        .astype(str)
+        .loc[lambda serie: serie.str.strip().ne("")]
+        .unique()
+    )
+    if "Rota" in df_base.columns
+    else []
+)
+rotas_excluidas = st.sidebar.multiselect(
+    "Rotas a retirar",
+    options=lista_rotas_excluir,
+    default=[
+        str(rota) for rota in st.session_state.get("rotas_excluidas", [])
+        if str(rota) in lista_rotas_excluir
+    ],
+    key="rotas_excluidas",
+    help="Remove todos os registros dessas rotas, inclusive os adicionados por outros filtros.",
+)
+
+# Aplica as exclusões sobre a união completa das seleções.
+if rotas_excluidas and "Rota" in df_final.columns:
+    df_final = df_final[
+        ~df_final["Rota"].astype(str).isin([str(r) for r in rotas_excluidas])
+    ].copy()
+
+if pedidos_excluidos and "Pedido" in df_final.columns:
+    df_final = df_final[
+        ~df_final["Pedido"].astype(str).isin([str(p) for p in pedidos_excluidos])
+    ].copy()
+
 # Remove somente inclusões repetidas da MESMA linha da planilha de origem.
 # O identificador permanece igual mesmo quando a linha passa por filtros
 # diferentes ou quando alguma coluna é normalizada no dataframe principal.
@@ -5875,6 +5944,20 @@ if pedidos_manuais_resumo:
     linhas_resumo_exportacao.append({
         "Filtro": "Pedidos incluídos manualmente",
         "Valor selecionado": _texto_resumo_exportacao(pedidos_manuais_resumo),
+    })
+
+# Registra as exclusões manuais no resumo do relatório.
+_pedidos_excluidos_resumo = globals().get("pedidos_excluidos", []) or []
+if _pedidos_excluidos_resumo:
+    linhas_resumo_exportacao.append({
+        "Filtro": "Pedidos excluídos manualmente",
+        "Valor selecionado": _texto_resumo_exportacao(_pedidos_excluidos_resumo),
+    })
+_rotas_excluidas_resumo = globals().get("rotas_excluidas", []) or []
+if _rotas_excluidas_resumo:
+    linhas_resumo_exportacao.append({
+        "Filtro": "Rotas excluídas manualmente",
+        "Valor selecionado": _texto_resumo_exportacao(_rotas_excluidas_resumo),
     })
 
 # Inclui outros filtros relevantes da sessão, evitando dados técnicos e duplicações.
