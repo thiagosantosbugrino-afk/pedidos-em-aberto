@@ -6271,17 +6271,50 @@ def _montar_relatorio_html():
 
     secoes_tabelas = []
     for titulo, dataframe in tabelas_relatorio:
-        tabela_html = dataframe.to_html(
-            index=(titulo in ("Rota X Produto", "Tabela por Produto")),
-            escape=True,
-            border=0,
-            classes=("data-table wide-table" if dataframe.shape[1] >= 10 else "data-table"),
-            na_rep="",
-            float_format=lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-        )
+        usar_indice = titulo in ("Rota X Produto", "Tabela por Produto")
+        classes_tabela = "data-table wide-table" if dataframe.shape[1] >= 10 else "data-table"
+        formato_valor = lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+        # A tabela por produto pode conter muitas datas. Nesse caso, divide as
+        # datas em blocos consecutivos, repetindo a coluna de identificação em
+        # cada bloco. Assim, nenhuma data é descartada e os blocos seguem abaixo.
+        if titulo == "Tabela por Produto" and dataframe.shape[1] > 8:
+            blocos_html = []
+            total_colunas = dataframe.shape[1]
+            tamanho_bloco = 8
+            for inicio in range(0, total_colunas, tamanho_bloco):
+                fim = min(inicio + tamanho_bloco, total_colunas)
+                bloco = dataframe.iloc[:, inicio:fim]
+                tabela_bloco = bloco.to_html(
+                    index=True,
+                    escape=True,
+                    border=0,
+                    classes=classes_tabela,
+                    na_rep="",
+                    float_format=formato_valor
+                )
+                if inicio:
+                    rotulo = f'Datas — continuação ({inicio + 1} a {fim} de {total_colunas})'
+                    blocos_html.append(f'<h3 class="table-continuation">{rotulo}</h3>')
+                else:
+                    rotulo = f'Datas 1 a {fim} de {total_colunas}'
+                    blocos_html.append(f'<p class="table-block-label">{rotulo}</p>')
+                blocos_html.append(f'<div class="table-wrap">{tabela_bloco}</div>')
+            conteudo_secao = ''.join(blocos_html)
+        else:
+            tabela_html = dataframe.to_html(
+                index=usar_indice,
+                escape=True,
+                border=0,
+                classes=classes_tabela,
+                na_rep="",
+                float_format=formato_valor
+            )
+            conteudo_secao = f'<div class="table-wrap">{tabela_html}</div>'
+
         secoes_tabelas.append(
             f'<section class="table-section"><h2>{html.escape(titulo)}</h2>'
-            f'<div class="table-wrap">{tabela_html}</div></section>'
+            f'{conteudo_secao}</section>'
         )
 
     data_geracao = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
@@ -6301,6 +6334,8 @@ header h1 {{ margin:0 0 8px; font-size:30px; }} header p {{ margin:0; opacity:.9
 main {{ max-width:1700px; margin:24px auto; padding:0 22px 40px; }}
 .card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
 h2 {{ color:var(--navy); margin:0 0 16px; font-size:22px; }}
+.table-continuation {{ color:var(--blue); margin:16px 0 8px; font-size:16px; }}
+.table-block-label {{ color:#64748b; margin:0 0 6px; font-size:13px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
 /* Conteúdo centralizado e colunas dimensionadas automaticamente pelo conteúdo. */
 table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:15px; table-layout:auto; }}
@@ -6328,6 +6363,8 @@ footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
   main {{ max-width:none; margin:0; padding:8px 0; }}
   .card,.table-section {{ box-shadow:none; border-radius:0; padding:12px; margin-bottom:12px; break-inside:auto; }}
   h2 {{ font-size:16px; margin-bottom:8px; }}
+  .table-continuation {{ font-size:12px; margin:10px 0 5px; break-after:avoid; page-break-after:avoid; }}
+  .table-block-label {{ font-size:10px; margin-bottom:4px; }}
   .actions {{ display:none; }}
   .table-wrap {{ overflow:visible; width:100%; border:0; }}
   table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; table-layout:auto; }}
