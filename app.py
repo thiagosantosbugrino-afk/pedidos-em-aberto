@@ -5967,6 +5967,7 @@ palavras_filtro_resumo = (
 )
 chaves_ja_exibidas = {
     "rotas_sel", "pcs_sel", "produtos_sel", "tipos_producao_global",
+    "pedidos_excluidos", "rotas_excluidas",
     "periodo_programacao_inicio", "periodo_programacao_fim", "dias_programacao_carga",
     "material_chapa_selecionado", "material_chapa", "mostrar_base_filtrada"
 }
@@ -6361,7 +6362,7 @@ def _montar_relatorio_html():
         # A tabela por produto pode conter muitas datas. Nesse caso, divide as
         # datas em blocos consecutivos apenas quando ultrapassarem o espaço
         # horizontal disponível, repetindo a coluna de identificação em cada bloco.
-        tamanho_bloco = 25    
+        tamanho_bloco = 16
         if titulo == "Tabela por Produto" and dataframe.shape[1] > tamanho_bloco:
             blocos_html = []
             total_colunas = dataframe.shape[1]
