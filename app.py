@@ -6155,28 +6155,37 @@ def _montar_relatorio_impressao_pecas():
     return f'''<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relatório de peças filtradas</title><style>
-@page {{ size: landscape; margin: 12mm; }}
-body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; }}
-h1 {{ color:#12345a; margin-bottom:4px; }} .meta {{ color:#64748b; margin-bottom:18px; font-size:12px; }}
-.actions {{ margin:0 0 18px; }} button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:10px 16px; font-weight:bold; cursor:pointer; }}
-table {{ border-collapse:collapse; width:auto; max-width:100%; table-layout:auto; font-size:10px; margin:0; }}
-th {{ background:#eaf0f7; color:#12345a; }}
-th,td {{ border:1px solid #cbd5e1; padding:4px 5px; text-align:center; vertical-align:middle; white-space:nowrap; }}
-tbody tr:nth-child(even) {{ background:#f8fafc; }} .linha-totais th {{ background:#dce7f3; font-weight:bold; }} .total {{ margin-top:12px; font-weight:bold; }}
+@page {{ size: landscape; margin: 10mm; }}
+* {{ box-sizing:border-box; }}
+body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; font-size:15px; }}
+h1 {{ color:#12345a; margin-bottom:6px; font-size:26px; }}
+.meta {{ color:#64748b; margin-bottom:18px; font-size:14px; }}
+.actions {{ margin:0 0 18px; }}
+button {{ background:#12345a; color:#fff; border:0; border-radius:5px; padding:11px 17px; font-size:15px; font-weight:bold; cursor:pointer; }}
+.table-wrap {{ width:100%; max-width:100%; overflow-x:auto; overflow-y:visible; }}
+table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; table-layout:auto; font-size:15px; margin:0; }}
+th {{ background:#eaf0f7; color:#12345a; font-weight:bold; }}
+th,td {{ border:1px solid #cbd5e1; padding:9px 10px; text-align:center; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }}
+tbody tr:nth-child(even) {{ background:#f8fafc; }}
+.linha-totais th {{ background:#dce7f3; font-weight:bold; }}
+.total {{ margin-top:14px; font-weight:bold; font-size:15px; }}
 @media print {{
-  body {{ margin:0; }}
-  h1 {{ font-size:18px; }}
-  .meta {{ margin-bottom:8px; }}
+  body {{ margin:0; font-size:11px; }}
+  h1 {{ font-size:21px; }}
+  .meta {{ margin-bottom:8px; font-size:10px; }}
   .actions {{ display:none; }}
-  table {{ width:auto; max-width:100%; font-size:9px; }}
-  th,td {{ padding:2px 3px; }}
+  .table-wrap {{ overflow:visible; width:100%; }}
+  table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; table-layout:auto; }}
+  th,td {{ padding:5px 6px; white-space:normal; overflow-wrap:anywhere; word-break:normal; }}
   thead {{ display:table-header-group; }}
-  tr {{ break-inside:avoid; }}
+  tfoot {{ display:table-footer-group; }}
+  tr {{ break-inside:avoid; page-break-inside:avoid; }}
+  .total {{ font-size:11px; }}
 }}
 </style></head><body>
 <div class="actions"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div>
 <h1>Relatório de peças filtradas</h1><div class="meta">Gerado em {html.escape(_gerado)} | Total de peças: {len(_df_relatorio_pecas)}</div>
-{_tabela_pecas_html}
+<div class="table-wrap">{_tabela_pecas_html}</div>
 <div class="total">Total de peças: {len(_df_relatorio_pecas)} | Peso total: {_formatar_numero_relatorio(_peso_total_relatorio)} | Metragem total: {_formatar_numero_relatorio(_metragem_total_relatorio)} m²</div>
 </body></html>'''
 
@@ -6288,26 +6297,42 @@ def _montar_relatorio_html():
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:#f3f6fa; color:var(--text); font-family:Arial,Helvetica,sans-serif; }}
 header {{ background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:30px 5%; }}
-header h1 {{ margin:0 0 8px; font-size:28px; }} header p {{ margin:0; opacity:.9; }}
-main {{ max-width:1500px; margin:24px auto; padding:0 22px 40px; }}
-.card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:22px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
-h2 {{ color:var(--navy); margin:0 0 16px; font-size:20px; }}
+header h1 {{ margin:0 0 8px; font-size:30px; }} header p {{ margin:0; opacity:.9; font-size:16px; }}
+main {{ max-width:1700px; margin:24px auto; padding:0 22px 40px; }}
+.card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
+h2 {{ color:var(--navy); margin:0 0 16px; font-size:22px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
-/* Tabelas de dados mantêm largura suficiente para os cabeçalhos e podem ser roladas horizontalmente. */
-table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:13px; table-layout:auto; white-space:nowrap; }}
-table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:nowrap !important; min-width:92px; }}
-table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:10px 13px; white-space:nowrap !important; overflow-wrap:normal !important; word-wrap:normal; word-break:normal; vertical-align:middle; }}
-table.data-table td {{ text-align:right; }} table.data-table td:first-child {{ text-align:left; min-width:110px; }} table.data-table td:nth-child(2) {{ text-align:left; }}
-/* O resumo dos filtros deve quebrar textos longos em vez de criar uma tabela muito larga. */
-table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; }}
+/* Tabelas mais legíveis; quando forem largas, podem ser roladas sem cortar colunas. */
+table.data-table {{ border-collapse:collapse; width:max-content; min-width:100%; max-width:none; font-size:15px; table-layout:auto; white-space:normal; }}
+table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:normal !important; min-width:100px; }}
+table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:12px 14px; white-space:normal !important; overflow-wrap:anywhere !important; word-wrap:break-word; word-break:normal; vertical-align:middle; }}
+table.data-table td {{ text-align:right; }} table.data-table td:first-child {{ text-align:left; min-width:120px; }} table.data-table td:nth-child(2) {{ text-align:left; }}
+/* O resumo dos filtros quebra textos longos sem ampliar excessivamente a página. */
+table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; font-size:16px; }}
 table.summary-table th,table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
 table.summary-table th:first-child,table.summary-table td:first-child {{ width:38%; }}
 table.summary-table th:nth-child(2),table.summary-table td:nth-child(2) {{ width:62%; text-align:left; }}
 table.data-table tbody tr:nth-child(even) {{ background:#fafbfd; }}
-.muted {{ color:#64748b; }} .actions {{ display:flex; justify-content:flex-end; margin-bottom:16px; }}
-button {{ border:0; border-radius:8px; background:var(--navy); color:white; padding:11px 16px; cursor:pointer; font-weight:bold; }}
-footer {{ text-align:center; color:#64748b; font-size:12px; padding:18px; }}
-@media print {{ body {{ background:white; }} header {{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }} main {{ max-width:none; margin:0; padding:10px; }} .card,.table-section {{ box-shadow:none; break-inside:auto; }} .actions {{ display:none; }} .table-wrap {{ overflow:visible; border:0; }} table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:8px; white-space:normal; table-layout:auto; }} table.data-table th,table.data-table td {{ padding:4px; white-space:normal !important; overflow-wrap:anywhere !important; }} }}
+.muted {{ color:#64748b; font-size:14px; }} .actions {{ display:flex; justify-content:flex-end; margin-bottom:16px; }}
+button {{ border:0; border-radius:8px; background:var(--navy); color:white; padding:12px 18px; font-size:15px; cursor:pointer; font-weight:bold; }}
+footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
+@media print {{
+  @page {{ size:landscape; margin:10mm; }}
+  body {{ background:white; font-size:11px; }}
+  header {{ padding:14px 18px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }}
+  header h1 {{ font-size:22px; }} header p {{ font-size:12px; }}
+  main {{ max-width:none; margin:0; padding:8px 0; }}
+  .card,.table-section {{ box-shadow:none; border-radius:0; padding:12px; margin-bottom:12px; break-inside:auto; }}
+  h2 {{ font-size:16px; margin-bottom:8px; }}
+  .actions {{ display:none; }}
+  .table-wrap {{ overflow:visible; width:100%; border:0; }}
+  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:10.5px; white-space:normal; table-layout:auto; }}
+  table.data-table th,table.data-table td {{ padding:5px 6px; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
+  table.summary-table {{ font-size:11px; }}
+  table.data-table thead {{ display:table-header-group; }}
+  table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
+  footer {{ font-size:10px; padding:8px; }}
+}}
 </style>
 </head>
 <body>
