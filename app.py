@@ -6240,7 +6240,7 @@ def _montar_relatorio_impressao_pecas():
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relatório de peças filtradas</title><style>
 @page {{ size: landscape; margin: 10mm; }}
-- {{ box-sizing:border-box; }}
+* {{ box-sizing:border-box; }}
 body {{ font-family: Arial, Helvetica, sans-serif; color:#1f2937; margin:24px; font-size:15px; }}
 h1 {{ color:#12345a; margin-bottom:6px; font-size:26px; }}
 .meta {{ color:#64748b; margin-bottom:18px; font-size:14px; }}
@@ -6356,49 +6356,43 @@ def _montar_relatorio_html():
     secoes_tabelas = []
     for titulo, dataframe in tabelas_relatorio:
         usar_indice = titulo in ("Rota X Produto", "Tabela por Produto")
-        classes_tabela = "data-table wide-table" if dataframe.shape[1] >= 10 else "data-table"
+        total_colunas_visiveis = dataframe.shape[1] + (1 if usar_indice else 0)
         formato_valor = lambda valor: f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-        # A tabela por produto pode conter muitas datas. Nesse caso, divide as
-        # datas em blocos consecutivos apenas quando ultrapassarem o espaço
-        # horizontal disponível, repetindo a coluna de identificação em cada bloco.
-        tamanho_bloco = 20     
-        if titulo == "Tabela por Produto" and dataframe.shape[1] > tamanho_bloco:
-            blocos_html = []
-            total_colunas = dataframe.shape[1]
-            for inicio in range(0, total_colunas, tamanho_bloco):
-                fim = min(inicio + tamanho_bloco, total_colunas)
-                bloco = dataframe.iloc[:, inicio:fim]
-                tabela_bloco = bloco.to_html(
-                    index=True,
-                    escape=True,
-                    border=0,
-                    classes=classes_tabela,
-                    na_rep="",
-                    float_format=formato_valor
-                )
-                if inicio:
-                    rotulo = f'Datas — continuação ({inicio + 1} a {fim} de {total_colunas})'
-                    blocos_html.append(f'<h3 class="table-continuation">{rotulo}</h3>')
-                else:
-                    rotulo = f'Datas 1 a {fim} de {total_colunas}'
-                    blocos_html.append(f'<p class="table-block-label">{rotulo}</p>')
-                blocos_html.append(f'<div class="table-wrap">{tabela_bloco}</div>')
-            conteudo_secao = ''.join(blocos_html)
+        # Define escala dinâmica conforme a quantidade de colunas filtradas
+        if total_colunas_visiveis <= 8:
+            classe_escala = "escala-grande"
+        elif total_colunas_visiveis <= 14:
+            classe_escala = "escala-media"
+        elif total_colunas_visiveis <= 20:
+            classe_escala = "escala-compacta"
         else:
-            tabela_html = dataframe.to_html(
-                index=usar_indice,
-                escape=True,
-                border=0,
-                classes=classes_tabela,
-                na_rep="",
-                float_format=formato_valor
-            )
-            conteudo_secao = f'<div class="table-wrap">{tabela_html}</div>'
+            classe_escala = "escala-ultra-compacta"
+
+        # Calcula um fator de zoom proporcional para impressão quando há muitas colunas
+        # (ex.: 28 colunas -> zoom ~ 0.65 para caber 100% na largura da folha A4 paisagem)
+        if total_colunas_visiveis > 14:
+            fator_zoom = max(0.55, round(14.0 / total_colunas_visiveis, 2))
+            estilo_inline_print = f'style="--print-zoom: {fator_zoom};"'
+        else:
+            estilo_inline_print = 'style="--print-zoom: 1;"'
+
+        classes_tabela = f"data-table {classe_escala}"
+
+        tabela_html = dataframe.to_html(
+            index=usar_indice,
+            escape=True,
+            border=0,
+            classes=classes_tabela,
+            na_rep="",
+            float_format=formato_valor
+        )
 
         secoes_tabelas.append(
-            f'<section class="table-section"><h2>{html.escape(titulo)}</h2>'
-            f'{conteudo_secao}</section>'
+            f'<section class="table-section" {estilo_inline_print}>'
+            f'<h2>{html.escape(titulo)}</h2>'
+            f'<div class="table-wrap">{tabela_html}</div>'
+            f'</section>'
         )
 
     data_geracao = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
@@ -6411,26 +6405,19 @@ def _montar_relatorio_html():
 <title>Pedidos em Aberto | Relatório Gerencial</title>
 <style>
 :root {{ --navy:#12345a; --blue:#1e5b91; --light:#eef4fa; --border:#d7e0ea; --text:#253449; }}
-- {{ box-sizing:border-box; }}
+* {{ box-sizing:border-box; }}
 body {{ margin:0; background:#f3f6fa; color:var(--text); font-family:Arial,Helvetica,sans-serif; }}
 header {{ background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:30px 5%; }}
 header h1 {{ margin:0 0 8px; font-size:30px; }} header p {{ margin:0; opacity:.9; font-size:16px; }}
 main {{ max-width:1700px; margin:24px auto; padding:0 22px 40px; }}
 .card,.table-section {{ background:white; border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:22px; box-shadow:0 3px 12px rgba(18,52,90,.06); }}
 h2 {{ color:var(--navy); margin:0 0 16px; font-size:22px; }}
-.table-continuation {{ color:var(--blue); margin:16px 0 8px; font-size:16px; }}
-.table-block-label {{ color:#64748b; margin:0 0 6px; font-size:13px; }}
 .table-wrap {{ overflow-x:auto; overflow-y:visible; width:100%; max-width:100%; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:6px; }}
-/* Cada coluna fica justa ao maior conteúdo daquela coluna, sem esticar para preencher o contêiner. */
+
+/* Visualização na tela do navegador */
 table.data-table {{ border-collapse:collapse; width:max-content; min-width:0; max-width:none; font-size:15px; table-layout:auto; }}
 table.data-table th {{ background:var(--light); color:var(--navy); font-weight:700; text-align:center; white-space:nowrap; }}
-table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:8px 10px; text-align:center !important; vertical-align:middle; white-space:nowrap; width:auto; min-width:0; }}
-table.data-table td:first-child {{ white-space:nowrap; max-width:none; overflow-wrap:normal; }}
-/* Tabelas com muitas datas também preservam a largura natural de cada coluna. */
-table.data-table.wide-table {{ width:max-content; min-width:0; max-width:none; table-layout:auto; font-size:12px; }}
-table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:7px 6px; text-align:center !important; white-space:nowrap; }}
-table.data-table.wide-table td:first-child {{ max-width:none; white-space:nowrap; overflow-wrap:normal; }}
-/* O resumo dos filtros quebra textos longos sem ampliar excessivamente a página. */
+table.data-table th,table.data-table td {{ border:1px solid var(--border); padding:8px 10px; text-align:center !important; vertical-align:middle; white-space:nowrap; }}
 table.summary-table {{ width:100%; min-width:0; max-width:100%; table-layout:fixed; white-space:normal; font-size:16px; }}
 table.summary-table th,table.summary-table td {{ white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal; }}
 table.summary-table th:first-child,table.summary-table td:first-child {{ width:38%; }}
@@ -6439,37 +6426,54 @@ table.data-table tbody tr:nth-child(even) {{ background:#fafbfd; }}
 .muted {{ color:#64748b; font-size:14px; }} .actions {{ display:flex; justify-content:flex-end; margin-bottom:16px; }}
 button {{ border:0; border-radius:8px; background:var(--navy); color:white; padding:12px 18px; font-size:15px; cursor:pointer; font-weight:bold; }}
 footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
+
 @media print {{
-  @page {{ size:landscape; margin:10mm; }}
-  body {{ background:white; font-size:13px; }}
-  header {{ padding:14px 18px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }}
-  header h1 {{ font-size:22px; }} header p {{ font-size:13px; }}
-  main {{ max-width:none; margin:0; padding:8px 0; }}
+  @page {{ size:landscape; margin:7mm; }}
+  body {{ background:white; font-size:12px; }}
+  header {{ padding:10px 14px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }}
+  header h1 {{ font-size:18px; }} header p {{ font-size:11px; }}
+  main {{ max-width:none; margin:0; padding:4px 0; }}
   
-  /* Cada seção de tabela começa em uma nova folha */
+  /* Cada tabela começa em uma folha nova */
   .table-section {{ 
     page-break-before: always; 
-    break-before: page; 
+    break-before: page;
+    box-shadow:none; 
+    border-radius:0; 
+    padding:4px 0; 
+    margin-bottom:0;
   }}
 
-  .card,.table-section {{ box-shadow:none; border-radius:0; padding:12px; margin-bottom:12px; break-inside:auto; }}
-  h2 {{ font-size:18px; margin-bottom:10px; }}
-  .table-continuation {{ font-size:13px; margin:10px 0 5px; break-after:avoid; page-break-after:avoid; }}
-  .table-block-label {{ font-size:11px; margin-bottom:4px; }}
+  .card {{ box-shadow:none; border-radius:0; padding:6px 0; margin-bottom:0; }}
+  h2 {{ font-size:15px; margin-bottom:6px; }}
   .actions {{ display:none; }}
-  .table-wrap {{ overflow:visible; width:100%; border:0; }}
+  .table-wrap {{ overflow:visible; width:100%; border:0; zoom: var(--print-zoom, 1); }}
   
-  /* Fontes maiores para aproveitar a folha inteira */
-  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:13px; table-layout:auto; }}
-  table.data-table th,table.data-table td {{ padding:7px 8px; text-align:center !important; white-space:nowrap; }}
-  
-  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:auto; font-size:10.5px; }}
-  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:5px 5px; text-align:center !important; white-space:nowrap; }}
-  
-  table.summary-table {{ font-size:13px; }}
+  /* Escalas automáticas baseadas na quantidade de colunas do filtro */
+  table.data-table {{ width:max-content; min-width:0; max-width:none; table-layout:auto; }}
+  table.data-table th, table.data-table td {{ text-align:center !important; white-space:nowrap; }}
+
+  /* Até 8 colunas: bem grande */
+  table.escala-grande {{ font-size:13px; }}
+  table.escala-grande th, table.escala-grande td {{ padding:6px 10px; }}
+
+  /* 9 a 14 colunas: médio */
+  table.escala-media {{ font-size:11px; }}
+  table.escala-media th, table.escala-media td {{ padding:4px 6px; }}
+
+  /* 15 a 20 colunas: compacto */
+  table.escala-compacta {{ font-size:10px; }}
+  table.escala-compacta th, table.escala-compacta td {{ padding:3px 4px; }}
+
+  /* Mais de 20 colunas: ultra compacto + zoom proporcional para caber tudo em 1 folha */
+  table.escala-ultra-compacta {{ font-size:9.5px; }}
+  table.escala-ultra-compacta th, table.escala-ultra-compacta td {{ padding:2.5px 3.5px; }}
+
+  table.summary-table {{ width:100%; font-size:12px; }}
+  table.summary-table th, table.summary-table td {{ padding:5px 8px; }}
   table.data-table thead {{ display:table-header-group; }}
   table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
-  footer {{ font-size:11px; padding:8px; }}
+  footer {{ font-size:10px; padding:6px; }}
 }}
 </style>
 </head>
@@ -6494,4 +6498,3 @@ st.download_button(
     help="Baixa um relatório com aparência de sistema, incluindo o resumo dos filtros e as tabelas disponíveis."
 
 )
-
