@@ -6466,8 +6466,8 @@ footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
   table.escala-compacta th, table.escala-compacta td {{ padding:3px 4px; }}
 
   /* Mais de 20 colunas: ultra compacto + zoom proporcional para caber tudo em 1 folha */
-  table.escala-ultra-compacta {{ font-size:9.5px; }}
-  table.escala-ultra-compacta th, table.escala-ultra-compacta td {{ padding:2.5px 3.5px; }}
+  table.escala-ultra-compacta {{ font-size:10.5px; }}
+  table.escala-ultra-compacta th, table.escala-ultra-compacta td {{ padding:4px 4px; }}
 
   table.summary-table {{ width:100%; font-size:12px; }}
   table.summary-table th, table.summary-table td {{ padding:5px 8px; }}
