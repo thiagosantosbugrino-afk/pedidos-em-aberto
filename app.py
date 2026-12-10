@@ -6428,7 +6428,7 @@ button {{ border:0; border-radius:8px; background:var(--navy); color:white; padd
 footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
 
 @media print {{
-  @page {{ margin:7mm; }}
+  @page {{ size:landscape; margin:7mm; }}
   body {{ background:white; font-size:12px; }}
   header {{ padding:10px 14px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }}
   header h1 {{ font-size:18px; }} header p {{ font-size:11px; }}
