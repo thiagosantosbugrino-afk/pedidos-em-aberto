@@ -6371,8 +6371,8 @@ def _montar_relatorio_html():
 
         # Calcula um fator de zoom proporcional para impressão quando há muitas colunas
         # (ex.: 28 colunas -> zoom ~ 0.65 para caber 100% na largura da folha A4 paisagem)
-        if total_colunas_visiveis > 14:
-            fator_zoom = max(0.55, round(14.0 / total_colunas_visiveis, 2))
+        if total_colunas_visiveis > 18:
+            fator_zoom = max(0.62, round(18.0 / total_colunas_visiveis, 2))
             estilo_inline_print = f'style="--print-zoom: {fator_zoom};"'
         else:
             estilo_inline_print = 'style="--print-zoom: 1;"'
