@@ -6362,7 +6362,7 @@ def _montar_relatorio_html():
         # A tabela por produto pode conter muitas datas. Nesse caso, divide as
         # datas em blocos consecutivos apenas quando ultrapassarem o espaço
         # horizontal disponível, repetindo a coluna de identificação em cada bloco.
-        tamanho_bloco = 29       
+        tamanho_bloco = 16
         if titulo == "Tabela por Produto" and dataframe.shape[1] > tamanho_bloco:
             blocos_html = []
             total_colunas = dataframe.shape[1]
@@ -6441,25 +6441,35 @@ button {{ border:0; border-radius:8px; background:var(--navy); color:white; padd
 footer {{ text-align:center; color:#64748b; font-size:13px; padding:18px; }}
 @media print {{
   @page {{ size:landscape; margin:10mm; }}
-  body {{ background:white; font-size:11px; }}
+  body {{ background:white; font-size:13px; }}
   header {{ padding:14px 18px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }}
-  header h1 {{ font-size:22px; }} header p {{ font-size:12px; }}
+  header h1 {{ font-size:22px; }} header p {{ font-size:13px; }}
   main {{ max-width:none; margin:0; padding:8px 0; }}
+  
+  /* Cada seção de tabela começa em uma nova folha */
+  .table-section {{ 
+    page-break-before: always; 
+    break-before: page; 
+  }}
+
   .card,.table-section {{ box-shadow:none; border-radius:0; padding:12px; margin-bottom:12px; break-inside:auto; }}
-  h2 {{ font-size:16px; margin-bottom:8px; }}
-  .table-continuation {{ font-size:12px; margin:10px 0 5px; break-after:avoid; page-break-after:avoid; }}
-  .table-block-label {{ font-size:10px; margin-bottom:4px; }}
+  h2 {{ font-size:18px; margin-bottom:10px; }}
+  .table-continuation {{ font-size:13px; margin:10px 0 5px; break-after:avoid; page-break-after:avoid; }}
+  .table-block-label {{ font-size:11px; margin-bottom:4px; }}
   .actions {{ display:none; }}
   .table-wrap {{ overflow:visible; width:100%; border:0; }}
-  /* Na impressão também não estica colunas: usa a largura natural do conteúdo. */
-  table.data-table {{ width:max-content; min-width:0; max-width:none; font-size:10.5px; table-layout:auto; }}
-  table.data-table th,table.data-table td {{ padding:5px 6px; text-align:center !important; white-space:nowrap; }}
-  table.data-table.wide-table {{ width:max-content; min-width:0; max-width:none; table-layout:auto; font-size:8.5px; }}
-  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:3px 4px; text-align:center !important; white-space:nowrap; }}
-  table.summary-table {{ font-size:11px; }}
+  
+  /* Fontes maiores para aproveitar a folha inteira */
+  table.data-table {{ width:100%; min-width:0; max-width:100%; font-size:13px; table-layout:auto; }}
+  table.data-table th,table.data-table td {{ padding:7px 8px; text-align:center !important; white-space:nowrap; }}
+  
+  table.data-table.wide-table {{ width:100%; min-width:0; max-width:100%; table-layout:auto; font-size:10.5px; }}
+  table.data-table.wide-table th,table.data-table.wide-table td {{ min-width:0; padding:5px 5px; text-align:center !important; white-space:nowrap; }}
+  
+  table.summary-table {{ font-size:13px; }}
   table.data-table thead {{ display:table-header-group; }}
   table.data-table tr {{ break-inside:avoid; page-break-inside:avoid; }}
-  footer {{ font-size:10px; padding:8px; }}
+  footer {{ font-size:11px; padding:8px; }}
 }}
 </style>
 </head>
